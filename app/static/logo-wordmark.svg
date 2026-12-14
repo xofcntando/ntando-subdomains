@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 256" role="img" aria-label="ntando.opik">
+<g transform="scale(.5)">
+<rect width="512" height="512" rx="116" fill="#0b2a22"/>
+<path d="M101 163H178V190H159V345A29 29 0 0 1 101 345Z" fill="#f1efe6"/>
+<path d="M130 270C130 216 166 186 216 186C266 186 301 216 301 270V345" fill="none" stroke="#f1efe6" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="378" cy="340" r="36" fill="#f4c430"/>
+</g>
+<g font-family="'Bricolage Grotesque','Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="128" fill="#0b2a22">
+<text x="740" y="168" text-anchor="end">ntando</text>
+<circle cx="768" cy="151" r="17" fill="#f4c430"/>
+<text x="796" y="168">opik</text></g>
+</svg>

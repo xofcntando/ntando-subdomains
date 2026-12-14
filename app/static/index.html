@@ -1,54 +1,166 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Free subdomains</title><link rel="icon" href="data:,">
+<title>Free subdomains on ntando.opik.net</title>
+<meta name="description" content="Claim a free yourname.ntando.opik.net subdomain and point it at your site. Works with Render, Vercel, Netlify, GitHub Pages and any host.">
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0f1115;--card:#171a21;--ink:#e8eaf0;--mut:#8b93a7;--acc:#ff5a5f;--ok:#3ddc97;--bd:#262b36}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px}
-main{width:100%;max-width:520px}h1{margin:0 0 4px;font-size:28px}p.sub{color:var(--mut);margin:0 0 24px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:22px}
-label{display:block;font-size:13px;color:var(--mut);margin:14px 0 6px}
-input,select{width:100%;padding:11px 12px;border-radius:9px;border:1px solid var(--bd);background:#0f1115;color:var(--ink);font:inherit}
-.row{display:flex;gap:8px;align-items:center}.row input{flex:1}.suffix{color:var(--mut);white-space:nowrap}
-button{margin-top:18px;width:100%;padding:12px;border:0;border-radius:9px;background:var(--acc);color:#fff;font:600 16px inherit;cursor:pointer}
-button:disabled{opacity:.5;cursor:default}#msg{margin-top:14px;font-size:14px;min-height:20px}.ok{color:var(--ok)}.bad{color:var(--acc)}
-pre{background:#0f1115;border:1px solid var(--bd);border-radius:9px;padding:12px;overflow:auto;font-size:13px}
-small{color:var(--mut)}
-</style></head><body><main>
-<h1>Claim a free subdomain</h1><p class="sub" id="sub">Point a name at your site. No cost.</p>
-<div class="card">
-<label>Name</label><div class="row"><input id="name" placeholder="yourname" autocomplete="off" maxlength="30"><span class="suffix" id="suffix"></span></div>
-<div id="avail" style="font-size:13px;margin-top:6px"></div>
-<label>Record type</label><select id="type"><option value="CNAME">CNAME (points to another hostname)</option><option value="A">A (points to an IPv4 address)</option></select>
-<label>Target</label><input id="target" placeholder="my-site.onrender.com" autocomplete="off">
-<label>Email</label><input id="email" type="email" placeholder="you@example.com">
-<button id="go">Claim subdomain</button><div id="msg"></div></div>
-<p><small>Phishing, malware, spam and impersonation get removed without notice. Max 3 names per email.</small></p>
-</main>
+:root{--bg:#08201a;--panel:#0f362b;--line:#1d5240;--ink:#f1efe6;--mut:#9db8ac;--gold:#f4c430;--ok:#6fe3a5;--bad:#ff7b72;
+--sans:"Bricolage Grotesque",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--gold)}a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0}
+nav .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.01em}
+nav .brand img{width:34px;height:34px}nav .brand i{font-style:normal;color:var(--gold)}
+nav a.l{color:var(--mut);text-decoration:none;margin-left:22px;font-size:15px}nav a.l:hover{color:var(--ink)}
+@media(max-width:560px){nav a.l:not(:last-child){display:none}}
+.hero{padding:56px 0 40px}
+h1{font-size:clamp(40px,7vw,76px);line-height:1;letter-spacing:-.035em;font-weight:800;margin:0 0 18px;max-width:14ch}
+.lead{color:var(--mut);font-size:19px;max-width:46ch;margin:0 0 34px}.lead code{font-family:var(--mono);color:var(--ink);font-size:.9em}
+.bar{display:flex;align-items:center;background:var(--ink);color:#0a1f18;border-radius:16px;padding:8px 22px;font:600 clamp(16px,3vw,24px) var(--mono);box-shadow:0 0 0 0 rgba(244,196,48,.35);transition:box-shadow .2s}
+.bar:focus-within{box-shadow:0 0 0 6px rgba(244,196,48,.35)}
+.bar span{color:#4b6b5d;white-space:nowrap}.bar input{flex:1;min-width:0;border:0;background:none;font:inherit;color:#0a1f18;padding:10px 4px;outline:none;text-align:right}
+.bar input::placeholder{color:#9bb3a8}
+.avail{min-height:28px;margin:12px 4px 0;font:14px var(--mono)}.ok{color:var(--ok)}.bad{color:var(--bad)}
+.claim{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:28px;margin-top:28px;display:none}
+.claim.show{display:block;animation:rise .25s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.claim.show{animation:none}html{scroll-behavior:auto}}
+.claim h2{margin:0 0 4px;font-size:22px}.claim p.s{margin:0 0 20px;color:var(--mut);font-size:15px}
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin-bottom:6px}
+.seg button{all:unset;cursor:pointer;padding:9px 16px;border-radius:9px;font-size:15px;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--gold);color:#241b00;font-weight:600}
+.seg button:focus-visible{outline:2px solid var(--gold)}
+.hint{color:var(--mut);font-size:14px;margin:6px 0 14px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.presets button{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:999px;padding:5px 13px;font-size:14px;color:var(--mut)}
+.presets button:hover,.presets button:focus-visible{border-color:var(--gold);color:var(--ink)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:680px){.grid{grid-template-columns:1fr}}
+label{display:block;font-size:14px;color:var(--mut);margin:0 0 6px}
+.f input{width:100%;padding:13px 14px;border-radius:11px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:15px var(--mono)}
+.f input::placeholder{color:#58786a}
+.go{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;margin-top:22px;padding:15px;border-radius:12px;background:var(--gold);color:#241b00;font-weight:800;font-size:17px}
+.go:hover{filter:brightness(1.07)}.go:disabled{opacity:.5;cursor:default}.go:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#msg{margin-top:16px;font-size:15px}
+.done{background:var(--bg);border:1px solid var(--ok);border-radius:14px;padding:18px;margin-top:4px}
+.done h3{margin:0 0 6px;font-size:20px;color:var(--ok);word-break:break-all}
+.tok{display:flex;gap:10px;align-items:center;background:#06170f;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:12px 0}
+.tok code{flex:1;font:14px var(--mono);word-break:break-all}.tok button{all:unset;cursor:pointer;color:var(--gold);font-size:14px;font-weight:600}
+section{padding:56px 0;border-top:1px solid var(--line)}
+section h2{font-size:clamp(26px,4vw,38px);letter-spacing:-.025em;margin:0 0 28px;line-height:1.1}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin:0;padding:0;list-style:none;counter-reset:s}
+@media(max-width:760px){.steps{grid-template-columns:1fr}}
+.steps li{counter-increment:s}.steps li::before{content:counter(s);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--gold);color:#241b00;font-weight:800;margin-bottom:12px}
+.steps b{display:block;font-size:19px;margin-bottom:4px}.steps span{color:var(--mut);font-size:15px}
+.rec{width:100%;border-collapse:collapse;font-size:15px}.rec th,.rec td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line)}
+.rec th{color:var(--mut);font-weight:400}.rec code{font:14px var(--mono);color:var(--gold);word-break:break-all}
+details{border-bottom:1px solid var(--line);padding:16px 0}summary{cursor:pointer;font-weight:600;font-size:18px}
+details p{color:var(--mut);margin:10px 0 0;max-width:62ch}
+.mng{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end}@media(max-width:760px){.mng{grid-template-columns:1fr}}
+.mng .go{margin:0;padding:13px 22px;background:transparent;border:1px solid var(--gold);color:var(--gold)}
+footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--mut);font-size:14px}
+</style></head><body>
+<div class="wrap">
+<nav><div class="brand"><img src="/static/logo.svg" alt="">ntando<i>.</i>opik</div><div><a class="l" href="#how">How it works</a><a class="l" href="#faq">FAQ</a><a class="l" href="#manage">Release a name</a></div></nav>
+
+<header class="hero">
+<h1>Your own address on the web.</h1>
+<p class="lead">Claim a free <code id="lead-base">name.ntando.opik.net</code> and point it at your site. No account, no card, live in minutes.</p>
+<div class="bar"><input id="name" placeholder="yourname" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="30" aria-label="Subdomain name"><span id="suffix">.ntando.opik.net</span></div>
+<div class="avail" id="avail" role="status" aria-live="polite"></div>
+
+<form class="claim" id="claim" autocomplete="off">
+<h2>Set up <span id="host" style="font-family:var(--mono);color:var(--gold);word-break:break-all"></span></h2>
+<p class="s">Where should this address send visitors?</p>
+<div class="seg" role="group" aria-label="Record type">
+<button type="button" id="t-CNAME" aria-pressed="true">CNAME: a hostname</button>
+<button type="button" id="t-A" aria-pressed="false">A: an IP address</button></div>
+<p class="hint" id="thint"></p>
+<div class="presets" id="presets" aria-label="Quick fill"></div>
+<div class="grid">
+<div class="f"><label for="target">Points to</label><input id="target" placeholder="my-site.onrender.com" autocapitalize="off" spellcheck="false"></div>
+<div class="f"><label for="email">Your email</label><input id="email" type="email" placeholder="you@example.com" autocomplete="email"></div></div>
+<button class="go" id="go" type="submit">Claim this subdomain</button>
+<div id="msg" role="status" aria-live="polite"></div>
+</form>
+</header>
+
+<section id="how"><h2>Three steps, then you're live</h2>
+<ol class="steps">
+<li><b>Pick a name</b><span>3 to 30 letters, numbers or hyphens. The bar above tells you instantly if it's free.</span></li>
+<li><b>Point it at your site</b><span>Paste the address from Render, Vercel, Netlify or GitHub Pages. The DNS record is created for you.</span></li>
+<li><b>Add it to your host</b><span>In your host's dashboard, add the full name as a custom domain so it can issue the HTTPS certificate.</span></li></ol></section>
+
+<section><h2>Which record should I pick?</h2>
+<table class="rec"><tr><th>Host</th><th>Type</th><th>Points to</th></tr>
+<tr><td>Render</td><td>CNAME</td><td><code>your-service.onrender.com</code></td></tr>
+<tr><td>Vercel</td><td>CNAME</td><td><code>cname.vercel-dns.com</code></td></tr>
+<tr><td>Netlify</td><td>CNAME</td><td><code>your-site.netlify.app</code></td></tr>
+<tr><td>GitHub Pages</td><td>CNAME</td><td><code>username.github.io</code></td></tr>
+<tr><td>Your own server</td><td>A</td><td>Its public IPv4 address</td></tr></table></section>
+
+<section id="faq"><h2>Questions</h2>
+<details><summary>Is it really free?</summary><p>Yes. Each email can hold up to 3 names.</p></details>
+<details><summary>Why does my site show a certificate error?</summary><p>Your host must know about the name too. Add the full address, for example <b>yourname.ntando.opik.net</b>, as a custom domain in your host's settings. The certificate is issued within a few minutes.</p></details>
+<details><summary>How do I give a name back?</summary><p>Use the token shown right after you claim. Paste it into the release form below. Save it somewhere safe: it is the only way to release the name.</p></details>
+<details><summary>What gets a name removed?</summary><p>Phishing, malware, spam and impersonation are removed without notice.</p></details></section>
+
+<section id="manage"><h2>Release a name</h2>
+<div class="mng">
+<div class="f"><label for="rn">Name</label><input id="rn" placeholder="yourname" autocapitalize="off"></div>
+<div class="f"><label for="rt">Manage token</label><input id="rt" placeholder="paste your token" autocomplete="off"></div>
+<button class="go" id="rel" type="button">Release</button></div>
+<div id="rmsg" role="status" aria-live="polite" style="margin-top:14px"></div></section>
+</div>
+<footer><div class="wrap">Part of the Ntando Mods family. Names that break the rules are removed without notice.</div></footer>
+
 <script>
-const $=id=>document.getElementById(id);let base="",t,seq=0;
+const $=id=>document.getElementById(id);let base="ntando.opik.net",type="CNAME",t,seq=0;
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const say=(cls,html)=>{$("msg").className=cls;$("msg").innerHTML=html};
-fetch("/api/config").then(r=>r.json()).then(c=>{base=c.base_domain;$("suffix").textContent="."+base}).catch(()=>{});
-$("type").addEventListener("change",()=>{$("target").placeholder=$("type").value==="A"?"203.0.113.10":"my-site.onrender.com"});
+const PRESETS={CNAME:[["Render","my-site.onrender.com"],["Vercel","cname.vercel-dns.com"],["Netlify","my-site.netlify.app"],["GitHub Pages","username.github.io"]],A:[["Render IP","216.24.57.1"]]};
+function setType(x){type=x;["CNAME","A"].forEach(k=>$("t-"+k).setAttribute("aria-pressed",k===x));
+ $("target").placeholder=x==="A"?"203.0.113.10":"my-site.onrender.com";
+ $("thint").textContent=x==="A"?"For your own server, or hosts that give you a fixed IPv4 address.":"Best for hosted sites. Use the address your host gave you, like my-site.onrender.com.";
+ $("presets").innerHTML=PRESETS[x].map(p=>`<button type="button" data-v="${esc(p[1])}">${esc(p[0])}</button>`).join("")}
+$("t-CNAME").onclick=()=>setType("CNAME");$("t-A").onclick=()=>setType("A");
+$("presets").addEventListener("click",e=>{const v=e.target.dataset.v;if(v){$("target").value=v;$("target").focus()}});
+setType("CNAME");
+fetch("/api/config").then(r=>r.json()).then(c=>{base=c.base_domain;$("suffix").textContent="."+base;$("lead-base").textContent="name."+base}).catch(()=>{});
 $("name").addEventListener("input",()=>{
-  clearTimeout(t);const n=$("name").value.trim().toLowerCase();const mine=++seq;
-  if(!n){$("avail").textContent="";return}
-  t=setTimeout(async()=>{
-    try{const r=await(await fetch("/api/check?name="+encodeURIComponent(n))).json();
-      if(mine!==seq)return;
-      $("avail").className=r.available?"ok":"bad";
-      $("avail").textContent=r.available?r.hostname+" is available":(r.reason||"Unavailable")}
-    catch(e){if(mine===seq){$("avail").className="bad";$("avail").textContent="Could not check availability."}}
-  },300)});
-$("go").onclick=async()=>{
-  const b=$("go");b.disabled=true;say("","");
-  try{
-    const res=await fetch("/api/claim",{method:"POST",headers:{"content-type":"application/json"},
-      body:JSON.stringify({name:$("name").value.trim(),type:$("type").value,target:$("target").value.trim(),email:$("email").value.trim()})});
-    let j={};try{j=await res.json()}catch(e){}
-    if(!res.ok){say("bad",esc(typeof j.detail==="string"?j.detail:res.status>=500?"Server error. Please try again in a moment.":"Check your input."));return}
-    say("ok",`Claimed <b>${esc(j.hostname)}</b>.<br>${esc(j.note)}<pre id="tok">manage_token: ${esc(j.manage_token)}</pre>`);
-  }catch(e){say("bad","Network error. Check your connection and try again.")}
-  finally{b.disabled=false}
-};
+ clearTimeout(t);$("claim").classList.remove("show");
+ const n=$("name").value.trim().toLowerCase();const mine=++seq;
+ if(!n){$("avail").textContent="";return}
+ t=setTimeout(async()=>{
+  try{const r=await(await fetch("/api/check?name="+encodeURIComponent(n))).json();if(mine!==seq)return;
+   $("avail").className="avail "+(r.available?"ok":"bad");
+   $("avail").textContent=r.available?r.hostname+" is available":(r.reason||"Unavailable");
+   if(r.available){$("host").textContent=r.hostname;$("claim").classList.add("show");$("go").style.display="";$("msg").innerHTML=""}}
+  catch(e){if(mine===seq){$("avail").className="avail bad";$("avail").textContent="Could not check availability. Try again."}}
+ },300)});
+$("claim").addEventListener("submit",async e=>{
+ e.preventDefault();const b=$("go");b.disabled=true;$("msg").className="";$("msg").textContent="";
+ try{
+  const res=await fetch("/api/claim",{method:"POST",headers:{"content-type":"application/json"},
+   body:JSON.stringify({name:$("name").value.trim(),type,target:$("target").value.trim(),email:$("email").value.trim()})});
+  let j={};try{j=await res.json()}catch(_){}
+  if(!res.ok){$("msg").className="bad";$("msg").textContent=typeof j.detail==="string"?j.detail:res.status>=500?"Server error. Please try again in a moment.":"Check your input.";return}
+  $("msg").innerHTML=`<div class="done"><h3>${esc(j.hostname)} is yours</h3>${esc(j.note)}
+   <div class="tok"><code>${esc(j.manage_token)}</code><button type="button" id="cp">Copy</button></div>
+   Next: add <b>${esc(j.hostname)}</b> as a custom domain in your host's dashboard so it can issue the HTTPS certificate.</div>`;
+  $("cp").onclick=async()=>{try{await navigator.clipboard.writeText(j.manage_token);$("cp").textContent="Copied"}catch(_){}};
+  b.style.display="none";
+ }catch(err){$("msg").className="bad";$("msg").textContent="Network error. Check your connection and try again."}
+ finally{b.disabled=false}
+});
+$("rel").onclick=async()=>{
+ const n=$("rn").value.trim().toLowerCase(),k=$("rt").value.trim(),m=$("rmsg");
+ if(!n||!k){m.className="bad";m.textContent="Enter the name and its token.";return}
+ if(!confirm("Release "+n+"."+base+"? This cannot be undone."))return;
+ try{const r=await fetch("/api/claim/"+encodeURIComponent(n),{method:"DELETE",headers:{"X-Manage-Token":k}});
+  let j={};try{j=await r.json()}catch(_){}
+  m.className=r.ok?"ok":"bad";m.textContent=r.ok?n+"."+base+" has been released.":(typeof j.detail==="string"?j.detail:"Could not release this name.")}
+ catch(e){m.className="bad";m.textContent="Network error. Try again."}};
 </script></body></html>
