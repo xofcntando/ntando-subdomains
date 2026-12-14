@@ -11,6 +11,9 @@ from pydantic import BaseModel, EmailStr, field_validator
 BASE_DOMAIN = os.getenv("BASE_DOMAIN", "ntando.opik.net").strip(".").lower()
 ADMIN_KEY = os.getenv("ADMIN_KEY", "")
 MAX_PER_EMAIL = int(os.getenv("MAX_PER_EMAIL", "3"))
+# Extra endings that all live inside the same DNS zone, e.g. name.mods.ntando.opik.net.
+# "" (the plain ending) is always offered and stays the default.
+SUFFIXES = [x.strip().lower() for x in os.getenv("SUFFIXES", "mods,zim,dev,app").split(",") if x.strip()]
 CLAIMS_PER_IP_HOUR = int(os.getenv("CLAIMS_PER_IP_HOUR", "5"))
 CF_API_TOKEN = os.getenv("CF_API_TOKEN", "")
 CF_ZONE_ID = os.getenv("CF_ZONE_ID", "")
@@ -28,6 +31,7 @@ RESERVED = {
     "status", "docs", "blog", "cdn", "static", "assets", "dev", "test", "staging", "app",
     "dashboard", "console", "ntando", "opik", "localhost", "email", "webmail", "autoconfig",
 }
+RESERVED |= set(SUFFIXES)
 NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$")
 HOST_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 
@@ -145,11 +149,20 @@ class Claim(BaseModel):
     type: Literal["CNAME", "A"] = "CNAME"
     target: str
     email: EmailStr
+    suffix: str = ""
 
     @field_validator("name")
     @classmethod
     def v_name(cls, v):
         return v.strip().lower()
+
+    @field_validator("suffix")
+    @classmethod
+    def v_suffix(cls, v):
+        v = (v or "").strip().strip(".").lower()
+        if v and v not in SUFFIXES:
+            raise ValueError("unknown ending")
+        return v
 
     @field_validator("target")
     @classmethod
@@ -277,18 +290,23 @@ def health():
 
 @app.get("/api/config")
 def config():
-    return {"base_domain": BASE_DOMAIN, "auto_dns": bool(DYNU_API_KEY or (CF_API_TOKEN and CF_ZONE_ID))}
+    return {"base_domain": BASE_DOMAIN, "auto_dns": bool(DYNU_API_KEY or (CF_API_TOKEN and CF_ZONE_ID)),
+            "suffixes": SUFFIXES}
 
 
 @app.get("/api/check")
-def check(name: str):
+def check(name: str, suffix: str = ""):
     name = name.strip().lower()
+    suffix = suffix.strip().strip(".").lower()
+    if suffix and suffix not in SUFFIXES:
+        return {"name": name, "available": False, "reason": "Unknown ending."}
     err = check_name(name)
     if err:
         return {"name": name, "available": False, "reason": err}
-    taken = db().get(name)
+    key = f"{name}.{suffix}" if suffix else name
+    taken = db().get(key)
     return {"name": name, "available": not taken, "reason": "Already taken." if taken else None,
-            "hostname": f"{name}.{BASE_DOMAIN}"}
+            "hostname": f"{key}.{BASE_DOMAIN}"}
 
 
 @app.post("/api/claim", status_code=201)
@@ -296,19 +314,21 @@ async def claim(body: Claim, req: Request):
     err = check_name(body.name) or check_target(body.type, body.target)
     if err:
         raise HTTPException(422, err)
+    label = body.name
+    key = f"{label}.{body.suffix}" if body.suffix else label
     ip = client_ip(req)
     now = int(time.time())
     st = db()
-    if st.get(body.name):
+    if st.get(key):
         raise HTTPException(409, "Already taken.")
     if st.count_ip(ip, now - 3600) >= CLAIMS_PER_IP_HOUR:
         raise HTTPException(429, "Too many claims from this address. Try again later.")
     if st.count_email(body.email.lower()) >= MAX_PER_EMAIL:
         raise HTTPException(429, f"Limit of {MAX_PER_EMAIL} subdomains per email.")
-    cf_id = await cf_create(body.name, body.type, body.target)
+    cf_id = await cf_create(key, body.type, body.target)
     token = secrets.token_urlsafe(24)
     try:
-        ok = st.insert(dict(name=body.name, type=body.type, target=body.target, email=body.email.lower(),
+        ok = st.insert(dict(name=key, type=body.type, target=body.target, email=body.email.lower(),
                             ip=ip, created=now, status="active", cf_id=cf_id, manage_token=token))
     except Exception:
         log.exception("Failed to store claim %s", body.name)
@@ -318,7 +338,7 @@ async def claim(body: Claim, req: Request):
         await cf_delete(cf_id)
         raise HTTPException(409, "Already taken.")
     return {
-        "hostname": f"{body.name}.{BASE_DOMAIN}", "type": body.type, "target": body.target,
+        "hostname": f"{key}.{BASE_DOMAIN}", "type": body.type, "target": body.target,
         "dns_created": bool(cf_id),
         "manage_token": token,
         "note": "Keep manage_token: it is the only way to release this name. "

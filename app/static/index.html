@@ -22,7 +22,8 @@ h1{font-size:clamp(40px,7vw,76px);line-height:1;letter-spacing:-.035em;font-weig
 .lead{color:var(--mut);font-size:19px;max-width:46ch;margin:0 0 34px}.lead code{font-family:var(--mono);color:var(--ink);font-size:.9em}
 .bar{display:flex;align-items:center;background:var(--ink);color:#0a1f18;border-radius:16px;padding:8px 22px;font:600 clamp(16px,3vw,24px) var(--mono);box-shadow:0 0 0 0 rgba(244,196,48,.35);transition:box-shadow .2s}
 .bar:focus-within{box-shadow:0 0 0 6px rgba(244,196,48,.35)}
-.bar span{color:#4b6b5d;white-space:nowrap}.bar input{flex:1;min-width:0;border:0;background:none;font:inherit;color:#0a1f18;padding:10px 4px;outline:none;text-align:right}
+.bar select{appearance:none;-webkit-appearance:none;border:0;background:none;color:#4b6b5d;font:inherit;cursor:pointer;padding:8px 22px 8px 0;max-width:55%;text-overflow:ellipsis;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%234b6b5d' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right center}
+.bar select:focus-visible{outline:2px solid #0a1f18;outline-offset:2px;border-radius:6px}.bar input{flex:1;min-width:0;border:0;background:none;font:inherit;color:#0a1f18;padding:10px 4px;outline:none;text-align:right}
 .bar input::placeholder{color:#9bb3a8}
 .avail{min-height:28px;margin:12px 4px 0;font:14px var(--mono)}.ok{color:var(--ok)}.bad{color:var(--bad)}
 .claim{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:28px;margin-top:28px;display:none}
@@ -68,8 +69,8 @@ footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--mut);fon
 
 <header class="hero">
 <h1>Your own address on the web.</h1>
-<p class="lead">Claim a free <code id="lead-base">name.ntando.opik.net</code> and point it at your site. No account, no card, live in minutes.</p>
-<div class="bar"><input id="name" placeholder="yourname" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="30" aria-label="Subdomain name"><span id="suffix">.ntando.opik.net</span></div>
+<p class="lead">Claim a free <code id="lead-base">name.ntando.opik.net</code> or pick another ending, then point it at your site. No account, no card, live in minutes.</p>
+<div class="bar"><input id="name" placeholder="yourname" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="30" aria-label="Subdomain name"><select id="sfx" aria-label="Choose an ending"><option value="">.ntando.opik.net</option></select></div>
 <div class="avail" id="avail" role="status" aria-live="polite"></div>
 
 <form class="claim" id="claim" autocomplete="off">
@@ -103,14 +104,15 @@ footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--mut);fon
 <tr><td>Your own server</td><td>A</td><td>Its public IPv4 address</td></tr></table></section>
 
 <section id="faq"><h2>Questions</h2>
-<details><summary>Is it really free?</summary><p>Yes. Each email can hold up to 3 names.</p></details>
+<details><summary>Is it really free?</summary><p>Yes. Each email can hold up to 3 names, across any of the endings.</p></details>
+<details><summary>What are the different endings?</summary><p>Pick the one that fits your project: .mods, .zim, .dev or .app. They all work the same way, for example <b>yourname.mods.ntando.opik.net</b>.</p></details>
 <details><summary>Why does my site show a certificate error?</summary><p>Your host must know about the name too. Add the full address, for example <b>yourname.ntando.opik.net</b>, as a custom domain in your host's settings. The certificate is issued within a few minutes.</p></details>
 <details><summary>How do I give a name back?</summary><p>Use the token shown right after you claim. Paste it into the release form below. Save it somewhere safe: it is the only way to release the name.</p></details>
 <details><summary>What gets a name removed?</summary><p>Phishing, malware, spam and impersonation are removed without notice.</p></details></section>
 
 <section id="manage"><h2>Release a name</h2>
 <div class="mng">
-<div class="f"><label for="rn">Name</label><input id="rn" placeholder="yourname" autocapitalize="off"></div>
+<div class="f"><label for="rn">Your address</label><input id="rn" placeholder="yourname.mods.ntando.opik.net" autocapitalize="off"></div>
 <div class="f"><label for="rt">Manage token</label><input id="rt" placeholder="paste your token" autocomplete="off"></div>
 <button class="go" id="rel" type="button">Release</button></div>
 <div id="rmsg" role="status" aria-live="polite" style="margin-top:14px"></div></section>
@@ -128,13 +130,15 @@ function setType(x){type=x;["CNAME","A"].forEach(k=>$("t-"+k).setAttribute("aria
 $("t-CNAME").onclick=()=>setType("CNAME");$("t-A").onclick=()=>setType("A");
 $("presets").addEventListener("click",e=>{const v=e.target.dataset.v;if(v){$("target").value=v;$("target").focus()}});
 setType("CNAME");
-fetch("/api/config").then(r=>r.json()).then(c=>{base=c.base_domain;$("suffix").textContent="."+base;$("lead-base").textContent="name."+base}).catch(()=>{});
+fetch("/api/config").then(r=>r.json()).then(c=>{base=c.base_domain;$("lead-base").textContent="name."+base;
+ $("sfx").innerHTML=[""].concat(c.suffixes||[]).map(x=>`<option value="${esc(x)}">.${x?esc(x)+".":""}${esc(base)}</option>`).join("")}).catch(()=>{});
+$("sfx").addEventListener("change",()=>$("name").dispatchEvent(new Event("input")));
 $("name").addEventListener("input",()=>{
  clearTimeout(t);$("claim").classList.remove("show");
  const n=$("name").value.trim().toLowerCase();const mine=++seq;
  if(!n){$("avail").textContent="";return}
  t=setTimeout(async()=>{
-  try{const r=await(await fetch("/api/check?name="+encodeURIComponent(n))).json();if(mine!==seq)return;
+  try{const r=await(await fetch("/api/check?name="+encodeURIComponent(n)+"&suffix="+encodeURIComponent($("sfx").value))).json();if(mine!==seq)return;
    $("avail").className="avail "+(r.available?"ok":"bad");
    $("avail").textContent=r.available?r.hostname+" is available":(r.reason||"Unavailable");
    if(r.available){$("host").textContent=r.hostname;$("claim").classList.add("show");$("go").style.display="";$("msg").innerHTML=""}}
@@ -144,7 +148,7 @@ $("claim").addEventListener("submit",async e=>{
  e.preventDefault();const b=$("go");b.disabled=true;$("msg").className="";$("msg").textContent="";
  try{
   const res=await fetch("/api/claim",{method:"POST",headers:{"content-type":"application/json"},
-   body:JSON.stringify({name:$("name").value.trim(),type,target:$("target").value.trim(),email:$("email").value.trim()})});
+   body:JSON.stringify({name:$("name").value.trim(),suffix:$("sfx").value,type,target:$("target").value.trim(),email:$("email").value.trim()})});
   let j={};try{j=await res.json()}catch(_){}
   if(!res.ok){$("msg").className="bad";$("msg").textContent=typeof j.detail==="string"?j.detail:res.status>=500?"Server error. Please try again in a moment.":"Check your input.";return}
   $("msg").innerHTML=`<div class="done"><h3>${esc(j.hostname)} is yours</h3>${esc(j.note)}
@@ -156,7 +160,9 @@ $("claim").addEventListener("submit",async e=>{
  finally{b.disabled=false}
 });
 $("rel").onclick=async()=>{
- const n=$("rn").value.trim().toLowerCase(),k=$("rt").value.trim(),m=$("rmsg");
+ let n=$("rn").value.trim().toLowerCase().replace(/^https?:\/\//,"").replace(/\/.*$/,"");
+ if(n.endsWith("."+base))n=n.slice(0,-base.length-1);
+ const k=$("rt").value.trim(),m=$("rmsg");
  if(!n||!k){m.className="bad";m.textContent="Enter the name and its token.";return}
  if(!confirm("Release "+n+"."+base+"? This cannot be undone."))return;
  try{const r=await fetch("/api/claim/"+encodeURIComponent(n),{method:"DELETE",headers:{"X-Manage-Token":k}});
