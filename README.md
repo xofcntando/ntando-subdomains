@@ -1,0 +1,26 @@
+# Ntando Subdomains
+
+Free subdomain claims on `BASE_DOMAIN` (default `ntando.opik.net`), built with FastAPI and deployable as a Render web service.
+
+## Endpoints
+- `GET /` sign-up page
+- `GET /api/check?name=` availability
+- `POST /api/claim` `{name, type: CNAME|A, target, email}` returns a `manage_token`
+- `DELETE /api/claim/{name}` with header `X-Manage-Token` releases a name
+- `GET /api/admin/claims`, `DELETE /api/admin/claims/{name}` with header `X-Admin-Key`
+- `GET /health`, `GET /docs`
+
+## Abuse controls
+Reserved-name list, strict name validation, 3 names per email, 5 claims per IP per hour, CNAMEs cannot loop back into the domain, A records must be public IPv4.
+
+## Deploy on Render
+1. Render: New > Blueprint > pick this repo (reads `render.yaml`). `ADMIN_KEY` is generated for you.
+2. Add a custom domain `ntando.opik.net` to the service. At your DNS host, CNAME `ntando` to the `*.onrender.com` address Render shows (remove any existing A record first).
+3. Optional automatic DNS: put the domain on Cloudflare, then set `CF_API_TOKEN` (Zone: DNS Edit) and `CF_ZONE_ID`. Without them, claims are stored and the admin adds the records by hand.
+
+## Storage
+SQLite at `DATA_DIR` (default `data/`). On the free Render plan the disk is ephemeral, so claims reset on redeploy. Add a persistent disk (paid plan) and set `DATA_DIR=/var/data` for a real launch.
+
+## Local run
+    pip install -r requirements.txt
+    ADMIN_KEY=test uvicorn app.main:app --reload

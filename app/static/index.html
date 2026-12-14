@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Free subdomains</title>
+<style>
+:root{--bg:#0f1115;--card:#171a21;--ink:#e8eaf0;--mut:#8b93a7;--acc:#ff5a5f;--ok:#3ddc97;--bd:#262b36}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px}
+main{width:100%;max-width:520px}h1{margin:0 0 4px;font-size:28px}p.sub{color:var(--mut);margin:0 0 24px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:22px}
+label{display:block;font-size:13px;color:var(--mut);margin:14px 0 6px}
+input,select{width:100%;padding:11px 12px;border-radius:9px;border:1px solid var(--bd);background:#0f1115;color:var(--ink);font:inherit}
+.row{display:flex;gap:8px;align-items:center}.row input{flex:1}.suffix{color:var(--mut);white-space:nowrap}
+button{margin-top:18px;width:100%;padding:12px;border:0;border-radius:9px;background:var(--acc);color:#fff;font:600 16px inherit;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}#msg{margin-top:14px;font-size:14px;min-height:20px}.ok{color:var(--ok)}.bad{color:var(--acc)}
+pre{background:#0f1115;border:1px solid var(--bd);border-radius:9px;padding:12px;overflow:auto;font-size:13px}
+small{color:var(--mut)}
+</style></head><body><main>
+<h1>Claim a free subdomain</h1><p class="sub" id="sub">Point a name at your site. No cost.</p>
+<div class="card">
+<label>Name</label><div class="row"><input id="name" placeholder="yourname" autocomplete="off" maxlength="30"><span class="suffix" id="suffix"></span></div>
+<div id="avail" style="font-size:13px;margin-top:6px"></div>
+<label>Record type</label><select id="type"><option value="CNAME">CNAME (points to another hostname)</option><option value="A">A (points to an IPv4 address)</option></select>
+<label>Target</label><input id="target" placeholder="my-site.onrender.com" autocomplete="off">
+<label>Email</label><input id="email" type="email" placeholder="you@example.com">
+<button id="go">Claim subdomain</button><div id="msg"></div></div>
+<p><small>Phishing, malware, spam and impersonation get removed without notice. Max 3 names per email.</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);let base="";let t;
+fetch("/api/config").then(r=>r.json()).then(c=>{base=c.base_domain;$("suffix").textContent="."+base});
+$("name").addEventListener("input",()=>{clearTimeout(t);const n=$("name").value.trim();if(!n){$("avail").textContent="";return}
+t=setTimeout(async()=>{const r=await(await fetch("/api/check?name="+encodeURIComponent(n))).json();
+$("avail").className=r.available?"ok":"bad";$("avail").textContent=r.available?r.hostname+" is available":(r.reason||"Unavailable")},300)});
+$("go").onclick=async()=>{const b=$("go");b.disabled=true;$("msg").textContent="";
+const res=await fetch("/api/claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:$("name").value,type:$("type").value,target:$("target").value,email:$("email").value})});
+const j=await res.json();b.disabled=false;
+if(!res.ok){$("msg").className="bad";$("msg").textContent=typeof j.detail==="string"?j.detail:"Check your input.";return}
+$("msg").className="ok";$("msg").innerHTML=`Claimed <b>${j.hostname}</b>.<br>${j.note}<pre>manage_token: ${j.manage_token}</pre>`};
+</script></body></html>

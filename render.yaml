@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: ntando-subdomains
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: BASE_DOMAIN
+        value: ntando.opik.net
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: MAX_PER_EMAIL
+        value: "3"
+      # Optional: set these to create DNS records automatically on Cloudflare.
+      # Without them, claims are stored and the admin copies the records to the DNS host.
+      - key: CF_API_TOKEN
+        sync: false
+      - key: CF_ZONE_ID
+        sync: false

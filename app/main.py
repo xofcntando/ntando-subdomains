@@ -1,0 +1,211 @@
+import os, re, sqlite3, time, secrets, ipaddress
+from pathlib import Path
+from typing import Literal
+import httpx
+from fastapi import FastAPI, HTTPException, Request, Header
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, EmailStr, field_validator
+
+BASE_DOMAIN = os.getenv("BASE_DOMAIN", "ntando.opik.net").strip(".").lower()
+ADMIN_KEY = os.getenv("ADMIN_KEY", "")
+MAX_PER_EMAIL = int(os.getenv("MAX_PER_EMAIL", "3"))
+CLAIMS_PER_IP_HOUR = int(os.getenv("CLAIMS_PER_IP_HOUR", "5"))
+CF_API_TOKEN = os.getenv("CF_API_TOKEN", "")
+CF_ZONE_ID = os.getenv("CF_ZONE_ID", "")
+DATA_DIR = Path(os.getenv("DATA_DIR", "data"))
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+DB = DATA_DIR / "claims.db"
+
+RESERVED = {
+    "www", "mail", "smtp", "imap", "pop", "ftp", "ns", "ns1", "ns2", "api", "admin", "root",
+    "login", "signin", "signup", "account", "accounts", "secure", "security", "support", "help",
+    "billing", "pay", "payment", "payments", "bank", "paypal", "wallet", "verify", "update",
+    "status", "docs", "blog", "cdn", "static", "assets", "dev", "test", "staging", "app",
+    "dashboard", "console", "ntando", "opik", "localhost", "email", "webmail", "autoconfig",
+}
+NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$")
+HOST_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+
+app = FastAPI(title="Ntando Subdomains", docs_url="/docs")
+
+
+def db():
+    c = sqlite3.connect(DB)
+    c.row_factory = sqlite3.Row
+    c.execute(
+        """CREATE TABLE IF NOT EXISTS claims(
+        name TEXT PRIMARY KEY, type TEXT NOT NULL, target TEXT NOT NULL,
+        email TEXT NOT NULL, ip TEXT NOT NULL, created INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active', cf_id TEXT, manage_token TEXT NOT NULL)"""
+    )
+    return c
+
+
+class Claim(BaseModel):
+    name: str
+    type: Literal["CNAME", "A"] = "CNAME"
+    target: str
+    email: EmailStr
+
+    @field_validator("name")
+    @classmethod
+    def v_name(cls, v):
+        return v.strip().lower()
+
+    @field_validator("target")
+    @classmethod
+    def v_target(cls, v):
+        return v.strip().lower().rstrip(".")
+
+
+def check_name(name: str) -> str | None:
+    if not NAME_RE.match(name) or "--" in name:
+        return "Use 3-30 letters, numbers or single hyphens; no leading/trailing hyphen."
+    if name in RESERVED:
+        return "That name is reserved."
+    return None
+
+
+def check_target(t: str, target: str) -> str | None:
+    if t == "A":
+        try:
+            ip = ipaddress.ip_address(target)
+        except ValueError:
+            return "A record target must be an IPv4 address."
+        if ip.version != 4 or not ip.is_global:
+            return "A record must point to a public IPv4 address."
+        return None
+    if not HOST_RE.match(target):
+        return "CNAME target must be a valid hostname."
+    if target == BASE_DOMAIN or target.endswith("." + BASE_DOMAIN):
+        return "CNAME cannot point back into this domain."
+    return None
+
+
+def client_ip(req: Request) -> str:
+    xff = req.headers.get("x-forwarded-for")
+    return xff.split(",")[0].strip() if xff else (req.client.host if req.client else "?")
+
+
+async def cf_create(name: str, rtype: str, target: str) -> str | None:
+    if not (CF_API_TOKEN and CF_ZONE_ID):
+        return None
+    async with httpx.AsyncClient(timeout=15) as c:
+        r = await c.post(
+            f"https://api.cloudflare.com/client/v4/zones/{CF_ZONE_ID}/dns_records",
+            headers={"Authorization": f"Bearer {CF_API_TOKEN}"},
+            json={"type": rtype, "name": f"{name}.{BASE_DOMAIN}", "content": target, "ttl": 300, "proxied": False},
+        )
+    j = r.json()
+    if not j.get("success"):
+        raise HTTPException(502, "DNS provider rejected the record.")
+    return j["result"]["id"]
+
+
+async def cf_delete(cf_id: str | None):
+    if not (cf_id and CF_API_TOKEN and CF_ZONE_ID):
+        return
+    async with httpx.AsyncClient(timeout=15) as c:
+        await c.delete(
+            f"https://api.cloudflare.com/client/v4/zones/{CF_ZONE_ID}/dns_records/{cf_id}",
+            headers={"Authorization": f"Bearer {CF_API_TOKEN}"},
+        )
+
+
+def admin(key: str | None):
+    if not ADMIN_KEY or not key or not secrets.compare_digest(key, ADMIN_KEY):
+        raise HTTPException(401, "Invalid admin key.")
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/api/config")
+def config():
+    return {"base_domain": BASE_DOMAIN, "auto_dns": bool(CF_API_TOKEN and CF_ZONE_ID)}
+
+
+@app.get("/api/check")
+def check(name: str):
+    name = name.strip().lower()
+    err = check_name(name)
+    if err:
+        return {"name": name, "available": False, "reason": err}
+    with db() as c:
+        taken = c.execute("SELECT 1 FROM claims WHERE name=?", (name,)).fetchone()
+    return {"name": name, "available": not taken, "reason": "Already taken." if taken else None,
+            "hostname": f"{name}.{BASE_DOMAIN}"}
+
+
+@app.post("/api/claim", status_code=201)
+async def claim(body: Claim, req: Request):
+    err = check_name(body.name) or check_target(body.type, body.target)
+    if err:
+        raise HTTPException(422, err)
+    ip = client_ip(req)
+    now = int(time.time())
+    with db() as c:
+        if c.execute("SELECT 1 FROM claims WHERE name=?", (body.name,)).fetchone():
+            raise HTTPException(409, "Already taken.")
+        if c.execute("SELECT COUNT(*) FROM claims WHERE ip=? AND created>?", (ip, now - 3600)).fetchone()[0] >= CLAIMS_PER_IP_HOUR:
+            raise HTTPException(429, "Too many claims from this address. Try again later.")
+        if c.execute("SELECT COUNT(*) FROM claims WHERE email=? AND status='active'", (body.email.lower(),)).fetchone()[0] >= MAX_PER_EMAIL:
+            raise HTTPException(429, f"Limit of {MAX_PER_EMAIL} subdomains per email.")
+        cf_id = await cf_create(body.name, body.type, body.target)
+        token = secrets.token_urlsafe(24)
+        c.execute(
+            "INSERT INTO claims(name,type,target,email,ip,created,cf_id,manage_token) VALUES(?,?,?,?,?,?,?,?)",
+            (body.name, body.type, body.target, body.email.lower(), ip, now, cf_id, token),
+        )
+    return {
+        "hostname": f"{body.name}.{BASE_DOMAIN}", "type": body.type, "target": body.target,
+        "dns_created": bool(cf_id),
+        "manage_token": token,
+        "note": "Keep manage_token: it is the only way to release this name. "
+                + ("DNS is live within a few minutes." if cf_id else "DNS is added manually by the admin; expect a delay."),
+    }
+
+
+@app.delete("/api/claim/{name}")
+async def release(name: str, x_manage_token: str = Header(...)):
+    with db() as c:
+        row = c.execute("SELECT * FROM claims WHERE name=?", (name.lower(),)).fetchone()
+        if not row or not secrets.compare_digest(row["manage_token"], x_manage_token):
+            raise HTTPException(404, "Not found or wrong token.")
+        await cf_delete(row["cf_id"])
+        c.execute("DELETE FROM claims WHERE name=?", (name.lower(),))
+    return {"released": name}
+
+
+@app.get("/api/admin/claims")
+def admin_list(x_admin_key: str | None = Header(None)):
+    admin(x_admin_key)
+    with db() as c:
+        rows = c.execute("SELECT name,type,target,email,ip,created,status,cf_id FROM claims ORDER BY created DESC").fetchall()
+    return [dict(r, hostname=f"{r['name']}.{BASE_DOMAIN}") for r in rows]
+
+
+@app.delete("/api/admin/claims/{name}")
+async def admin_delete(name: str, x_admin_key: str | None = Header(None)):
+    admin(x_admin_key)
+    with db() as c:
+        row = c.execute("SELECT cf_id FROM claims WHERE name=?", (name.lower(),)).fetchone()
+        if not row:
+            raise HTTPException(404, "Not found.")
+        await cf_delete(row["cf_id"])
+        c.execute("DELETE FROM claims WHERE name=?", (name.lower(),))
+    return {"removed": name}
+
+
+STATIC = Path(__file__).parent / "static"
+
+
+@app.get("/")
+def index():
+    return FileResponse(STATIC / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
