@@ -13,7 +13,7 @@ ADMIN_KEY = os.getenv("ADMIN_KEY", "")
 MAX_PER_EMAIL = int(os.getenv("MAX_PER_EMAIL", "3"))
 # Extra endings that all live inside the same DNS zone, e.g. name.mods.ntando.opik.net.
 # "" (the plain ending) is always offered and stays the default.
-SUFFIXES = [x.strip().lower() for x in os.getenv("SUFFIXES", "mods,zim,dev,app").split(",") if x.strip()]
+SUFFIXES = [x.strip().lower() for x in os.getenv("SUFFIXES", "mods,zim,dev,app,studio,shop,store,blog,portfolio,cloud,tech,games,music,art,bots,web,hub,live,tv,kids,pro,ai,tools,farm").split(",") if x.strip()]
 CLAIMS_PER_IP_HOUR = int(os.getenv("CLAIMS_PER_IP_HOUR", "5"))
 CF_API_TOKEN = os.getenv("CF_API_TOKEN", "")
 CF_ZONE_ID = os.getenv("CF_ZONE_ID", "")
