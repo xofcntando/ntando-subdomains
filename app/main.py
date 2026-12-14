@@ -30,16 +30,91 @@ HOST_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a
 app = FastAPI(title="Ntando Subdomains", docs_url="/docs")
 
 
+MONGODB_URI = os.getenv("MONGODB_URI", "")
+FIELDS = ("name", "type", "target", "email", "ip", "created", "status", "cf_id", "manage_token")
+
+
+class SqliteStore:
+    def __init__(self):
+        self.c = sqlite3.connect(DB, check_same_thread=False)
+        self.c.row_factory = sqlite3.Row
+        self.c.execute(
+            """CREATE TABLE IF NOT EXISTS claims(
+            name TEXT PRIMARY KEY, type TEXT NOT NULL, target TEXT NOT NULL,
+            email TEXT NOT NULL, ip TEXT NOT NULL, created INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active', cf_id TEXT, manage_token TEXT NOT NULL)"""
+        )
+        self.kind = "sqlite"
+
+    def get(self, name):
+        r = self.c.execute("SELECT * FROM claims WHERE name=?", (name,)).fetchone()
+        return dict(r) if r else None
+
+    def count_ip(self, ip, since):
+        return self.c.execute("SELECT COUNT(*) FROM claims WHERE ip=? AND created>?", (ip, since)).fetchone()[0]
+
+    def count_email(self, email):
+        return self.c.execute("SELECT COUNT(*) FROM claims WHERE email=? AND status='active'", (email,)).fetchone()[0]
+
+    def insert(self, d):
+        try:
+            with self.c:
+                self.c.execute(
+                    "INSERT INTO claims(name,type,target,email,ip,created,status,cf_id,manage_token) VALUES(?,?,?,?,?,?,?,?,?)",
+                    tuple(d[k] for k in FIELDS))
+        except sqlite3.IntegrityError:
+            return False
+        return True
+
+    def delete(self, name):
+        with self.c:
+            self.c.execute("DELETE FROM claims WHERE name=?", (name,))
+
+    def all(self):
+        return [dict(r) for r in self.c.execute("SELECT * FROM claims ORDER BY created DESC")]
+
+
+class MongoStore:
+    def __init__(self, uri):
+        from pymongo import MongoClient, ASCENDING
+        self.col = MongoClient(uri, serverSelectionTimeoutMS=8000)[os.getenv("MONGODB_DB", "ntando_subdomains")]["claims"]
+        self.col.create_index([("name", ASCENDING)], unique=True)
+        self.col.create_index("ip")
+        self.col.create_index("email")
+        self.kind = "mongodb"
+
+    def get(self, name):
+        return self.col.find_one({"name": name}, {"_id": 0})
+
+    def count_ip(self, ip, since):
+        return self.col.count_documents({"ip": ip, "created": {"$gt": since}})
+
+    def count_email(self, email):
+        return self.col.count_documents({"email": email, "status": "active"})
+
+    def insert(self, d):
+        from pymongo.errors import DuplicateKeyError
+        try:
+            self.col.insert_one(dict(d))
+        except DuplicateKeyError:
+            return False
+        return True
+
+    def delete(self, name):
+        self.col.delete_one({"name": name})
+
+    def all(self):
+        return list(self.col.find({}, {"_id": 0}).sort("created", -1))
+
+
+_store = None
+
+
 def db():
-    c = sqlite3.connect(DB)
-    c.row_factory = sqlite3.Row
-    c.execute(
-        """CREATE TABLE IF NOT EXISTS claims(
-        name TEXT PRIMARY KEY, type TEXT NOT NULL, target TEXT NOT NULL,
-        email TEXT NOT NULL, ip TEXT NOT NULL, created INTEGER NOT NULL,
-        status TEXT NOT NULL DEFAULT 'active', cf_id TEXT, manage_token TEXT NOT NULL)"""
-    )
-    return c
+    global _store
+    if _store is None:
+        _store = MongoStore(MONGODB_URI) if MONGODB_URI else SqliteStore()
+    return _store
 
 
 class Claim(BaseModel):
@@ -125,7 +200,7 @@ def health():
 
 @app.get("/api/config")
 def config():
-    return {"base_domain": BASE_DOMAIN, "auto_dns": bool(CF_API_TOKEN and CF_ZONE_ID)}
+    return {"base_domain": BASE_DOMAIN, "auto_dns": bool(CF_API_TOKEN and CF_ZONE_ID), "storage": db().kind}
 
 
 @app.get("/api/check")
@@ -134,8 +209,7 @@ def check(name: str):
     err = check_name(name)
     if err:
         return {"name": name, "available": False, "reason": err}
-    with db() as c:
-        taken = c.execute("SELECT 1 FROM claims WHERE name=?", (name,)).fetchone()
+    taken = db().get(name)
     return {"name": name, "available": not taken, "reason": "Already taken." if taken else None,
             "hostname": f"{name}.{BASE_DOMAIN}"}
 
@@ -147,19 +221,20 @@ async def claim(body: Claim, req: Request):
         raise HTTPException(422, err)
     ip = client_ip(req)
     now = int(time.time())
-    with db() as c:
-        if c.execute("SELECT 1 FROM claims WHERE name=?", (body.name,)).fetchone():
-            raise HTTPException(409, "Already taken.")
-        if c.execute("SELECT COUNT(*) FROM claims WHERE ip=? AND created>?", (ip, now - 3600)).fetchone()[0] >= CLAIMS_PER_IP_HOUR:
-            raise HTTPException(429, "Too many claims from this address. Try again later.")
-        if c.execute("SELECT COUNT(*) FROM claims WHERE email=? AND status='active'", (body.email.lower(),)).fetchone()[0] >= MAX_PER_EMAIL:
-            raise HTTPException(429, f"Limit of {MAX_PER_EMAIL} subdomains per email.")
-        cf_id = await cf_create(body.name, body.type, body.target)
-        token = secrets.token_urlsafe(24)
-        c.execute(
-            "INSERT INTO claims(name,type,target,email,ip,created,cf_id,manage_token) VALUES(?,?,?,?,?,?,?,?)",
-            (body.name, body.type, body.target, body.email.lower(), ip, now, cf_id, token),
-        )
+    st = db()
+    if st.get(body.name):
+        raise HTTPException(409, "Already taken.")
+    if st.count_ip(ip, now - 3600) >= CLAIMS_PER_IP_HOUR:
+        raise HTTPException(429, "Too many claims from this address. Try again later.")
+    if st.count_email(body.email.lower()) >= MAX_PER_EMAIL:
+        raise HTTPException(429, f"Limit of {MAX_PER_EMAIL} subdomains per email.")
+    cf_id = await cf_create(body.name, body.type, body.target)
+    token = secrets.token_urlsafe(24)
+    ok = st.insert(dict(name=body.name, type=body.type, target=body.target, email=body.email.lower(),
+                        ip=ip, created=now, status="active", cf_id=cf_id, manage_token=token))
+    if not ok:
+        await cf_delete(cf_id)
+        raise HTTPException(409, "Already taken.")
     return {
         "hostname": f"{body.name}.{BASE_DOMAIN}", "type": body.type, "target": body.target,
         "dns_created": bool(cf_id),
@@ -171,32 +246,28 @@ async def claim(body: Claim, req: Request):
 
 @app.delete("/api/claim/{name}")
 async def release(name: str, x_manage_token: str = Header(...)):
-    with db() as c:
-        row = c.execute("SELECT * FROM claims WHERE name=?", (name.lower(),)).fetchone()
-        if not row or not secrets.compare_digest(row["manage_token"], x_manage_token):
-            raise HTTPException(404, "Not found or wrong token.")
-        await cf_delete(row["cf_id"])
-        c.execute("DELETE FROM claims WHERE name=?", (name.lower(),))
+    row = db().get(name.lower())
+    if not row or not secrets.compare_digest(row["manage_token"], x_manage_token):
+        raise HTTPException(404, "Not found or wrong token.")
+    await cf_delete(row.get("cf_id"))
+    db().delete(name.lower())
     return {"released": name}
 
 
 @app.get("/api/admin/claims")
 def admin_list(x_admin_key: str | None = Header(None)):
     admin(x_admin_key)
-    with db() as c:
-        rows = c.execute("SELECT name,type,target,email,ip,created,status,cf_id FROM claims ORDER BY created DESC").fetchall()
-    return [dict(r, hostname=f"{r['name']}.{BASE_DOMAIN}") for r in rows]
+    return [{k: r.get(k) for k in FIELDS if k != "manage_token"} | {"hostname": f"{r['name']}.{BASE_DOMAIN}"} for r in db().all()]
 
 
 @app.delete("/api/admin/claims/{name}")
 async def admin_delete(name: str, x_admin_key: str | None = Header(None)):
     admin(x_admin_key)
-    with db() as c:
-        row = c.execute("SELECT cf_id FROM claims WHERE name=?", (name.lower(),)).fetchone()
-        if not row:
-            raise HTTPException(404, "Not found.")
-        await cf_delete(row["cf_id"])
-        c.execute("DELETE FROM claims WHERE name=?", (name.lower(),))
+    row = db().get(name.lower())
+    if not row:
+        raise HTTPException(404, "Not found.")
+    await cf_delete(row.get("cf_id"))
+    db().delete(name.lower())
     return {"removed": name}
 
 

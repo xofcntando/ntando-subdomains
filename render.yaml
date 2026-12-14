@@ -18,6 +18,8 @@ services:
         value: "3"
       # Optional: set these to create DNS records automatically on Cloudflare.
       # Without them, claims are stored and the admin copies the records to the DNS host.
+      - key: MONGODB_URI
+        sync: false
       - key: CF_API_TOKEN
         sync: false
       - key: CF_ZONE_ID
