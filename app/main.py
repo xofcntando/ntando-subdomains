@@ -331,6 +331,46 @@ def check(name: str, suffix: str = ""):
     return out
 
 
+class Report(BaseModel):
+    name: str
+    reason: str
+    contact: str = ""
+
+
+_REPORTS = []
+
+
+@app.post("/api/report", status_code=201)
+def report(body: Report, req: Request):
+    name = body.name.strip().lower().removesuffix("." + BASE_DOMAIN)
+    if not db().get(name):
+        raise HTTPException(404, "That name has not been claimed.")
+    rec = {"name": name, "reason": body.reason.strip()[:500], "contact": body.contact.strip()[:120],
+           "ip": client_ip(req), "created": int(time.time())}
+    log.warning("ABUSE REPORT %s", rec)
+    try:
+        if hasattr(db(), "col"):
+            db().col.database["reports"].insert_one(dict(rec))
+        else:
+            _REPORTS.append(rec)
+    except Exception:
+        log.exception("Could not store report")
+    return {"received": True}
+
+
+@app.get("/api/admin/reports")
+def admin_reports(x_admin_key: str | None = Header(None)):
+    admin(x_admin_key)
+    if hasattr(db(), "col"):
+        return list(db().col.database["reports"].find({}, {"_id": 0}).sort("created", -1).limit(200))
+    return _REPORTS
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots():
+    return Response("User-agent: *\nAllow: /\n", media_type="text/plain")
+
+
 @app.get("/api/stats")
 def stats():
     try:

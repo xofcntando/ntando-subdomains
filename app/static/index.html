@@ -124,7 +124,7 @@ footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--mut);fon
 <div style="margin-top:12px"><button class="go" id="rel" type="button" style="width:auto;display:inline-block;padding:11px 22px;border-color:var(--bad);color:var(--bad)">Release this name</button></div>
 <div id="rmsg" role="status" aria-live="polite" style="margin-top:14px"></div></section>
 </div>
-<footer><div class="wrap">Part of the Ntando Mods family. Names that break the rules are removed without notice.</div></footer>
+<footer><div class="wrap"><a href="#" id="rep" style="float:right">Report abuse</a>Part of the Ntando Mods family. Names that break the rules are removed without notice.</div></footer>
 
 <script>
 const $=id=>document.getElementById(id);let base="ntando.opik.net",short="ntando",type="CNAME",t,seq=0;
@@ -184,4 +184,9 @@ $("rel").onclick=()=>{const n=mine(),k=$("rt").value.trim();
  if(!n||!k){$("rmsg").className="bad";$("rmsg").textContent="Enter the address and its token.";return}
  if(!confirm("Release "+n+"."+base+"? This cannot be undone."))return;
  call("/api/claim/"+encodeURIComponent(n),{method:"DELETE",headers:{"X-Manage-Token":k}},()=>n+"."+base+" has been released.")};
+$("rep").onclick=async e=>{e.preventDefault();const n=prompt("Which address are you reporting? (for example badsite.dev.ntando)");if(!n)return;
+ const r=prompt("What is wrong with it? (phishing, malware, spam, impersonation...)");if(!r)return;
+ const c=prompt("Your email, so we can follow up (optional)")||"";
+ try{const x=await fetch("/api/report",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:n,reason:r,contact:c})});
+  const j=await x.json().catch(()=>({}));alert(x.ok?"Thanks. We will review it.":(typeof j.detail==="string"?j.detail:"Could not send the report."))}catch(_){alert("Network error. Try again.")}};
 </script></body></html>
