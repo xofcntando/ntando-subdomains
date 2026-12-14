@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Free subdomains</title>
+<title>Free subdomains</title><link rel="icon" href="data:,">
 <style>
 :root{--bg:#0f1115;--card:#171a21;--ink:#e8eaf0;--mut:#8b93a7;--acc:#ff5a5f;--ok:#3ddc97;--bd:#262b36}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px}
@@ -25,14 +25,30 @@ small{color:var(--mut)}
 <p><small>Phishing, malware, spam and impersonation get removed without notice. Max 3 names per email.</small></p>
 </main>
 <script>
-const $=id=>document.getElementById(id);let base="";let t;
-fetch("/api/config").then(r=>r.json()).then(c=>{base=c.base_domain;$("suffix").textContent="."+base});
-$("name").addEventListener("input",()=>{clearTimeout(t);const n=$("name").value.trim();if(!n){$("avail").textContent="";return}
-t=setTimeout(async()=>{const r=await(await fetch("/api/check?name="+encodeURIComponent(n))).json();
-$("avail").className=r.available?"ok":"bad";$("avail").textContent=r.available?r.hostname+" is available":(r.reason||"Unavailable")},300)});
-$("go").onclick=async()=>{const b=$("go");b.disabled=true;$("msg").textContent="";
-const res=await fetch("/api/claim",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:$("name").value,type:$("type").value,target:$("target").value,email:$("email").value})});
-const j=await res.json();b.disabled=false;
-if(!res.ok){$("msg").className="bad";$("msg").textContent=typeof j.detail==="string"?j.detail:"Check your input.";return}
-$("msg").className="ok";$("msg").innerHTML=`Claimed <b>${j.hostname}</b>.<br>${j.note}<pre>manage_token: ${j.manage_token}</pre>`};
+const $=id=>document.getElementById(id);let base="",t,seq=0;
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const say=(cls,html)=>{$("msg").className=cls;$("msg").innerHTML=html};
+fetch("/api/config").then(r=>r.json()).then(c=>{base=c.base_domain;$("suffix").textContent="."+base}).catch(()=>{});
+$("type").addEventListener("change",()=>{$("target").placeholder=$("type").value==="A"?"203.0.113.10":"my-site.onrender.com"});
+$("name").addEventListener("input",()=>{
+  clearTimeout(t);const n=$("name").value.trim().toLowerCase();const mine=++seq;
+  if(!n){$("avail").textContent="";return}
+  t=setTimeout(async()=>{
+    try{const r=await(await fetch("/api/check?name="+encodeURIComponent(n))).json();
+      if(mine!==seq)return;
+      $("avail").className=r.available?"ok":"bad";
+      $("avail").textContent=r.available?r.hostname+" is available":(r.reason||"Unavailable")}
+    catch(e){if(mine===seq){$("avail").className="bad";$("avail").textContent="Could not check availability."}}
+  },300)});
+$("go").onclick=async()=>{
+  const b=$("go");b.disabled=true;say("","");
+  try{
+    const res=await fetch("/api/claim",{method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({name:$("name").value.trim(),type:$("type").value,target:$("target").value.trim(),email:$("email").value.trim()})});
+    let j={};try{j=await res.json()}catch(e){}
+    if(!res.ok){say("bad",esc(typeof j.detail==="string"?j.detail:res.status>=500?"Server error. Please try again in a moment.":"Check your input."));return}
+    say("ok",`Claimed <b>${esc(j.hostname)}</b>.<br>${esc(j.note)}<pre id="tok">manage_token: ${esc(j.manage_token)}</pre>`);
+  }catch(e){say("bad","Network error. Check your connection and try again.")}
+  finally{b.disabled=false}
+};
 </script></body></html>

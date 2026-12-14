@@ -1,9 +1,10 @@
-import os, re, sqlite3, time, secrets, ipaddress
+import os, re, sqlite3, time, secrets, ipaddress, logging
 from pathlib import Path
 from typing import Literal
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Header
-from fastapi.responses import FileResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, EmailStr, field_validator
 
@@ -30,7 +31,26 @@ RESERVED = {
 NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$")
 HOST_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 
+log = logging.getLogger("ntando")
 app = FastAPI(title="Ntando Subdomains", docs_url="/docs")
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_handler(request: Request, exc: RequestValidationError):
+    """Return a readable string instead of pydantic's raw error list."""
+    errs = exc.errors()
+    if not errs:
+        return JSONResponse({"detail": "Invalid request."}, status_code=422)
+    e = errs[0]
+    field = str(e["loc"][-1]) if e.get("loc") else "request"
+    msg = str(e.get("msg", "Invalid value")).removeprefix("Value error, ")
+    if e.get("type") == "missing":
+        msg = "this field is required"
+    elif e.get("type") == "json_invalid":
+        return JSONResponse({"detail": "Request body must be valid JSON."}, status_code=422)
+    elif field == "email":
+        msg = "enter a valid email address"
+    return JSONResponse({"detail": f"{field}: {msg}"}, status_code=422)
 
 
 MONGODB_URI = os.getenv("MONGODB_URI", "")
@@ -171,7 +191,11 @@ async def dynu_domain_id(c: httpx.AsyncClient) -> str:
     if DYNU_DOMAIN_ID:
         return DYNU_DOMAIN_ID
     r = await c.get(f"{DYNU}/dns", headers={"API-Key": DYNU_API_KEY, "Accept": "application/json"})
-    for d in r.json().get("domains", []):
+    try:
+        domains = r.json().get("domains", [])
+    except ValueError:
+        raise HTTPException(502, "DNS provider returned an invalid response.")
+    for d in domains:
         if d.get("name", "").lower() == BASE_DOMAIN:
             DYNU_DOMAIN_ID = str(d["id"])
             return DYNU_DOMAIN_ID
@@ -185,8 +209,12 @@ async def dynu_create(name: str, rtype: str, target: str) -> str:
         body["host" if rtype == "CNAME" else "ipv4Address"] = target
         r = await c.post(f"{DYNU}/dns/{did}/record", json=body,
                          headers={"API-Key": DYNU_API_KEY, "Accept": "application/json"})
-    j = r.json() if r.content else {}
+    try:
+        j = r.json() if r.content else {}
+    except ValueError:
+        j = {}
     if r.status_code != 200 or not j.get("id"):
+        log.warning("Dynu rejected record: %s %s", r.status_code, r.text[:200])
         raise HTTPException(502, "DNS provider rejected the record.")
     return f"dynu:{did}:{j['id']}"
 
@@ -198,32 +226,43 @@ async def dynu_delete(ref: str):
 
 
 async def cf_create(name: str, rtype: str, target: str) -> str | None:
-    if DYNU_API_KEY:
-        return await dynu_create(name, rtype, target)
-    if not (CF_API_TOKEN and CF_ZONE_ID):
-        return None
-    async with httpx.AsyncClient(timeout=15) as c:
-        r = await c.post(
-            f"https://api.cloudflare.com/client/v4/zones/{CF_ZONE_ID}/dns_records",
-            headers={"Authorization": f"Bearer {CF_API_TOKEN}"},
-            json={"type": rtype, "name": f"{name}.{BASE_DOMAIN}", "content": target, "ttl": 300, "proxied": False},
-        )
-    j = r.json()
-    if not j.get("success"):
-        raise HTTPException(502, "DNS provider rejected the record.")
-    return j["result"]["id"]
+    try:
+        if DYNU_API_KEY:
+            return await dynu_create(name, rtype, target)
+        if not (CF_API_TOKEN and CF_ZONE_ID):
+            return None
+        async with httpx.AsyncClient(timeout=15) as c:
+            r = await c.post(
+                f"https://api.cloudflare.com/client/v4/zones/{CF_ZONE_ID}/dns_records",
+                headers={"Authorization": f"Bearer {CF_API_TOKEN}"},
+                json={"type": rtype, "name": f"{name}.{BASE_DOMAIN}", "content": target, "ttl": 300, "proxied": False},
+            )
+        try:
+            j = r.json()
+        except ValueError:
+            j = {}
+        if not j.get("success"):
+            raise HTTPException(502, "DNS provider rejected the record.")
+        return j["result"]["id"]
+    except httpx.HTTPError:
+        log.exception("DNS provider unreachable")
+        raise HTTPException(502, "DNS provider is unreachable. Try again shortly.")
 
 
 async def cf_delete(cf_id: str | None):
-    if cf_id and cf_id.startswith("dynu:"):
-        return await dynu_delete(cf_id)
-    if not (cf_id and CF_API_TOKEN and CF_ZONE_ID):
-        return
-    async with httpx.AsyncClient(timeout=15) as c:
-        await c.delete(
-            f"https://api.cloudflare.com/client/v4/zones/{CF_ZONE_ID}/dns_records/{cf_id}",
-            headers={"Authorization": f"Bearer {CF_API_TOKEN}"},
-        )
+    """Best effort: a DNS provider outage must not make a name impossible to release."""
+    try:
+        if cf_id and cf_id.startswith("dynu:"):
+            return await dynu_delete(cf_id)
+        if not (cf_id and CF_API_TOKEN and CF_ZONE_ID):
+            return
+        async with httpx.AsyncClient(timeout=15) as c:
+            await c.delete(
+                f"https://api.cloudflare.com/client/v4/zones/{CF_ZONE_ID}/dns_records/{cf_id}",
+                headers={"Authorization": f"Bearer {CF_API_TOKEN}"},
+            )
+    except Exception:
+        log.exception("Failed to delete DNS record %s", cf_id)
 
 
 def admin(key: str | None):
@@ -238,7 +277,7 @@ def health():
 
 @app.get("/api/config")
 def config():
-    return {"base_domain": BASE_DOMAIN, "auto_dns": bool(DYNU_API_KEY or (CF_API_TOKEN and CF_ZONE_ID)), "storage": db().kind}
+    return {"base_domain": BASE_DOMAIN, "auto_dns": bool(DYNU_API_KEY or (CF_API_TOKEN and CF_ZONE_ID))}
 
 
 @app.get("/api/check")
@@ -268,8 +307,13 @@ async def claim(body: Claim, req: Request):
         raise HTTPException(429, f"Limit of {MAX_PER_EMAIL} subdomains per email.")
     cf_id = await cf_create(body.name, body.type, body.target)
     token = secrets.token_urlsafe(24)
-    ok = st.insert(dict(name=body.name, type=body.type, target=body.target, email=body.email.lower(),
-                        ip=ip, created=now, status="active", cf_id=cf_id, manage_token=token))
+    try:
+        ok = st.insert(dict(name=body.name, type=body.type, target=body.target, email=body.email.lower(),
+                            ip=ip, created=now, status="active", cf_id=cf_id, manage_token=token))
+    except Exception:
+        log.exception("Failed to store claim %s", body.name)
+        await cf_delete(cf_id)
+        raise HTTPException(503, "Could not save your claim. Try again shortly.")
     if not ok:
         await cf_delete(cf_id)
         raise HTTPException(409, "Already taken.")
@@ -310,6 +354,11 @@ async def admin_delete(name: str, x_admin_key: str | None = Header(None)):
 
 
 STATIC = Path(__file__).parent / "static"
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return Response(status_code=204)
 
 
 @app.get("/")
