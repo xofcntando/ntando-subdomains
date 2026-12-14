@@ -13,6 +13,9 @@ MAX_PER_EMAIL = int(os.getenv("MAX_PER_EMAIL", "3"))
 CLAIMS_PER_IP_HOUR = int(os.getenv("CLAIMS_PER_IP_HOUR", "5"))
 CF_API_TOKEN = os.getenv("CF_API_TOKEN", "")
 CF_ZONE_ID = os.getenv("CF_ZONE_ID", "")
+DYNU_API_KEY = os.getenv("DYNU_API_KEY", "")
+DYNU_DOMAIN_ID = os.getenv("DYNU_DOMAIN_ID", "")
+DYNU = "https://api.dynu.com/v2"
 DATA_DIR = Path(os.getenv("DATA_DIR", "data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB = DATA_DIR / "claims.db"
@@ -163,7 +166,40 @@ def client_ip(req: Request) -> str:
     return xff.split(",")[0].strip() if xff else (req.client.host if req.client else "?")
 
 
+async def dynu_domain_id(c: httpx.AsyncClient) -> str:
+    global DYNU_DOMAIN_ID
+    if DYNU_DOMAIN_ID:
+        return DYNU_DOMAIN_ID
+    r = await c.get(f"{DYNU}/dns", headers={"API-Key": DYNU_API_KEY, "Accept": "application/json"})
+    for d in r.json().get("domains", []):
+        if d.get("name", "").lower() == BASE_DOMAIN:
+            DYNU_DOMAIN_ID = str(d["id"])
+            return DYNU_DOMAIN_ID
+    raise HTTPException(502, "DNS provider: domain not found in the Dynu account.")
+
+
+async def dynu_create(name: str, rtype: str, target: str) -> str:
+    async with httpx.AsyncClient(timeout=15) as c:
+        did = await dynu_domain_id(c)
+        body = {"nodeName": name, "recordType": rtype, "ttl": 300, "state": True}
+        body["host" if rtype == "CNAME" else "ipv4Address"] = target
+        r = await c.post(f"{DYNU}/dns/{did}/record", json=body,
+                         headers={"API-Key": DYNU_API_KEY, "Accept": "application/json"})
+    j = r.json() if r.content else {}
+    if r.status_code != 200 or not j.get("id"):
+        raise HTTPException(502, "DNS provider rejected the record.")
+    return f"dynu:{did}:{j['id']}"
+
+
+async def dynu_delete(ref: str):
+    _, did, rid = ref.split(":")
+    async with httpx.AsyncClient(timeout=15) as c:
+        await c.delete(f"{DYNU}/dns/{did}/record/{rid}", headers={"API-Key": DYNU_API_KEY})
+
+
 async def cf_create(name: str, rtype: str, target: str) -> str | None:
+    if DYNU_API_KEY:
+        return await dynu_create(name, rtype, target)
     if not (CF_API_TOKEN and CF_ZONE_ID):
         return None
     async with httpx.AsyncClient(timeout=15) as c:
@@ -179,6 +215,8 @@ async def cf_create(name: str, rtype: str, target: str) -> str | None:
 
 
 async def cf_delete(cf_id: str | None):
+    if cf_id and cf_id.startswith("dynu:"):
+        return await dynu_delete(cf_id)
     if not (cf_id and CF_API_TOKEN and CF_ZONE_ID):
         return
     async with httpx.AsyncClient(timeout=15) as c:
@@ -200,7 +238,7 @@ def health():
 
 @app.get("/api/config")
 def config():
-    return {"base_domain": BASE_DOMAIN, "auto_dns": bool(CF_API_TOKEN and CF_ZONE_ID), "storage": db().kind}
+    return {"base_domain": BASE_DOMAIN, "auto_dns": bool(DYNU_API_KEY or (CF_API_TOKEN and CF_ZONE_ID)), "storage": db().kind}
 
 
 @app.get("/api/check")
