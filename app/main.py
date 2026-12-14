@@ -100,6 +100,13 @@ class SqliteStore:
     def all(self):
         return [dict(r) for r in self.c.execute("SELECT * FROM claims ORDER BY created DESC")]
 
+    def count(self):
+        return self.c.execute("SELECT COUNT(*) FROM claims WHERE status='active'").fetchone()[0]
+
+    def update(self, name, **f):
+        with self.c:
+            self.c.execute("UPDATE claims SET type=?, target=?, cf_id=? WHERE name=?", (f["type"], f["target"], f["cf_id"], name))
+
 
 class MongoStore:
     def __init__(self, uri):
@@ -132,6 +139,12 @@ class MongoStore:
 
     def all(self):
         return list(self.col.find({}, {"_id": 0}).sort("created", -1))
+
+    def count(self):
+        return self.col.count_documents({"status": "active"})
+
+    def update(self, name, **f):
+        self.col.update_one({"name": name}, {"$set": {"type": f["type"], "target": f["target"], "cf_id": f["cf_id"]}})
 
 
 _store = None
@@ -305,8 +318,83 @@ def check(name: str, suffix: str = ""):
         return {"name": name, "available": False, "reason": err}
     key = f"{name}.{suffix}" if suffix else name
     taken = db().get(key)
-    return {"name": name, "available": not taken, "reason": "Already taken." if taken else None,
-            "hostname": f"{key}.{BASE_DOMAIN}"}
+    out = {"name": name, "available": not taken, "reason": "Already taken." if taken else None,
+           "hostname": f"{key}.{BASE_DOMAIN}"}
+    if taken:
+        alts = []
+        for cand in (f"{name}-hq", f"my-{name}", f"{name}-online", f"get-{name}", f"{name}-app"):
+            if len(cand) <= 30 and not check_name(cand) and not db().get(f"{cand}.{suffix}" if suffix else cand):
+                alts.append(cand)
+            if len(alts) == 3:
+                break
+        out["suggestions"] = alts
+    return out
+
+
+@app.get("/api/stats")
+def stats():
+    try:
+        return {"claimed": db().count()}
+    except Exception:
+        return {"claimed": None}
+
+
+@app.get("/api/status")
+async def status(name: str):
+    """Is the DNS record for a claimed name live yet? Public, read-only."""
+    name = name.strip().lower().removesuffix("." + BASE_DOMAIN)
+    row = db().get(name)
+    if not row:
+        raise HTTPException(404, "That name has not been claimed.")
+    host = f"{name}.{BASE_DOMAIN}"
+    rtype = row["type"]
+    try:
+        async with httpx.AsyncClient(timeout=8) as c:
+            r = await c.get("https://dns.google/resolve", params={"name": host, "type": rtype})
+        answers = [a["data"].rstrip(".") for a in r.json().get("Answer", []) if a.get("type") in (1, 5)]
+    except Exception:
+        raise HTTPException(502, "Could not check DNS right now. Try again shortly.")
+    return {"hostname": host, "type": rtype, "target": row["target"], "live": bool(answers), "records": answers}
+
+
+class Update(BaseModel):
+    type: Literal["CNAME", "A"] = "CNAME"
+    target: str
+
+    @field_validator("target")
+    @classmethod
+    def v_target(cls, v):
+        return v.strip().lower().rstrip(".")
+
+
+@app.put("/api/claim/{name}")
+async def update_claim(name: str, body: Update, x_manage_token: str = Header(...)):
+    name = name.lower()
+    row = db().get(name)
+    if not row or not secrets.compare_digest(row["manage_token"], x_manage_token):
+        raise HTTPException(404, "Not found or wrong token.")
+    err = check_target(body.type, body.target)
+    if err:
+        raise HTTPException(422, err)
+    new_id = None
+    if row.get("cf_id"):
+        # A name can hold only one record, so remove the old one first and restore it if the new one fails.
+        await cf_delete(row["cf_id"])
+        try:
+            new_id = await cf_create(name, body.type, body.target)
+        except HTTPException:
+            try:
+                restored = await cf_create(name, row["type"], row["target"])
+                db().update(name, type=row["type"], target=row["target"], cf_id=restored)
+            except Exception:
+                log.exception("Could not restore record for %s", name)
+            raise
+    try:
+        db().update(name, type=body.type, target=body.target, cf_id=new_id)
+    except Exception:
+        log.exception("Failed to update claim %s", name)
+        raise HTTPException(503, "Could not save the change. Try again shortly.")
+    return {"hostname": f"{name}.{BASE_DOMAIN}", "type": body.type, "target": body.target}
 
 
 @app.post("/api/claim", status_code=201)
