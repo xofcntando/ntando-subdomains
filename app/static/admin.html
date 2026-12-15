@@ -1,36 +1,78 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>Admin - Ntando Subdomains</title>
+<title>Admin - Ntando Subdomains</title><link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <style>
-:root{--bg:#08201a;--panel:#0f362b;--line:#1d5240;--ink:#f1efe6;--mut:#9db8ac;--gold:#f4c430;--bad:#ff7b72}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
-.w{max-width:1100px;margin:0 auto;padding:24px}h1{margin:0 0 16px}
-input,button{font:inherit;padding:9px 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
-button{cursor:pointer;background:var(--gold);color:#241b00;border:0;font-weight:700}button.d{background:none;border:1px solid var(--bad);color:var(--bad);padding:4px 10px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}.c{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}.c b{display:block;font-size:26px}.c span{color:var(--mut);font-size:13px}
-table{width:100%;border-collapse:collapse;margin-top:10px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);word-break:break-all;font-size:13px}th{color:var(--mut);font-weight:400}
-h2{margin:28px 0 6px;font-size:18px}.row{display:flex;gap:10px;flex-wrap:wrap}
-</style></head><body><div class="w"><h1>Admin</h1>
-<div class="row"><input id="u" placeholder="Username" autocomplete="username"><input id="k" type="password" placeholder="Password" autocomplete="current-password"><button id="go">Log in</button><button id="out" style="background:none;border:1px solid var(--line);color:var(--ink)">Log out</button><input id="q" placeholder="Filter claims..." style="flex:1"><button id="csv">Export CSV</button></div>
-<div id="err" style="color:var(--bad);margin-top:8px"></div>
+:root{--bg:#08201a;--panel:#0f362b;--line:#1d5240;--ink:#f1efe6;--mut:#9db8ac;--gold:#f4c430;--ok:#6fe3a5;--bad:#ff7b72;--mono:ui-monospace,"JetBrains Mono",monospace}
+[data-theme=light]{--bg:#f6f3e8;--panel:#fffdf6;--line:#d9d2b8;--ink:#10241c;--mut:#51675c;--gold:#b88700;--ok:#12804a;--bad:#c4372d}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(800px 400px at 90% -10%,rgba(244,196,48,.12),transparent 60%),var(--bg);background-attachment:fixed;color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.w{max-width:1180px;margin:0 auto;padding:22px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}header h1{margin:0;font-size:22px;display:flex;align-items:center;gap:10px}header img{width:30px;height:30px}
+input,select,button{font:inherit;padding:9px 13px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+button{cursor:pointer;font-weight:600}button.p{background:var(--gold);color:#241b00;border:0}button.g{background:none}button.d{background:none;border-color:var(--bad);color:var(--bad);padding:4px 10px;font-size:13px}button.s{padding:4px 10px;font-size:13px;background:none;color:var(--gold);border-color:var(--line)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#login{max-width:360px;margin:12vh auto 0;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:28px;display:grid;gap:12px;box-shadow:0 24px 60px -30px rgba(0,0,0,.6)}#login h2{margin:0}
+#app{display:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:22px}
+.c{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;position:relative;overflow:hidden}.c::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--a,var(--gold))}
+.c b{display:block;font-size:28px;line-height:1.1}.c span{color:var(--mut);font-size:13px}
+.bars{display:grid;gap:6px;margin-top:6px}.bar{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut)}.bar i{display:block;height:8px;border-radius:5px;background:var(--gold);min-width:4px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.tools input{flex:1;min-width:200px}
+.tabs{display:flex;gap:6px;margin-bottom:14px}.tabs button{background:none}.tabs button[aria-pressed=true]{background:var(--gold);color:#241b00;border-color:var(--gold)}
+.tw{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:middle}
+th{color:var(--mut);font-weight:600;cursor:pointer;user-select:none;white-space:nowrap;position:sticky;top:0;background:var(--panel)}th:hover{color:var(--ink)}tr:last-child td{border-bottom:0}tbody tr:hover{background:rgba(244,196,48,.06)}
+td.h{font-family:var(--mono);word-break:break-all}td.t{font-family:var(--mono);color:var(--mut);word-break:break-all;max-width:260px}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font:600 11px var(--mono);background:rgba(244,196,48,.15);color:var(--gold)}
+.pg{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:var(--mut);font-size:13px}.empty{padding:28px;text-align:center;color:var(--mut)}
+#err{color:var(--bad);min-height:20px;font-size:14px}
+#toasts{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:9}.toast{background:var(--ink);color:var(--bg);padding:10px 15px;border-radius:10px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+</style></head><body>
+<form id="login" autocomplete="on"><h2>Admin login</h2><input id="u" placeholder="Username" autocomplete="username" required><input id="k" type="password" placeholder="Password" autocomplete="current-password" required><div id="err" role="alert"></div><button class="p" type="submit">Log in</button></form>
+<div class="w" id="app">
+<header><h1><img src="/static/logo.svg" alt="">Ntando admin</h1><div style="display:flex;gap:8px"><button class="g" id="th" title="Toggle theme">&#9680;</button><button class="g" id="rf">Refresh</button><button class="g" id="csv">Export CSV</button><button class="g" id="out">Log out</button></div></header>
 <div class="cards" id="cards"></div>
-<h2>Claims</h2><table><thead><tr><th>Hostname</th><th>Type</th><th>Target</th><th>Email</th><th>IP</th><th>Created</th><th></th></tr></thead><tbody id="rows"></tbody></table>
-<h2>Abuse reports</h2><table><thead><tr><th>Name</th><th>Reason</th><th>Contact</th><th>Created</th></tr></thead><tbody id="reps"></tbody></table>
-</div><script>
+<div class="tabs"><button id="tc" aria-pressed="true">Claims</button><button id="tr" aria-pressed="false">Abuse reports <span id="rc"></span></button></div>
+<div id="pc"><div class="tools"><input id="q" placeholder="Search hostname, target, email, IP...  (press /)"><select id="fd"><option value="">All domains</option></select><select id="ft"><option value="">All types</option><option>CNAME</option><option>A</option><option>AAAA</option></select></div>
+<div class="tw"><table><thead><tr><th data-s="hostname">Hostname</th><th data-s="type">Type</th><th data-s="target">Target</th><th data-s="email">Email</th><th data-s="ip">IP</th><th data-s="created">Created</th><th></th></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="em" style="display:none">No claims match.</div></div>
+<div class="pg"><span id="pi"></span><span><button class="g" id="pp">Prev</button> <button class="g" id="pn">Next</button></span></div></div>
+<div id="pr" style="display:none"><div class="tw"><table><thead><tr><th>Name</th><th>Reason</th><th>Contact</th><th>When</th></tr></thead><tbody id="reps"></tbody></table></div></div>
+</div><div id="toasts" aria-live="polite"></div>
+<script>
 const $=i=>document.getElementById(i);const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let all=[];
-const H=()=>({});
-const fmt=t=>new Date(t*1000).toISOString().slice(0,16).replace("T"," ");
-function draw(){const q=$("q").value.toLowerCase();$("rows").innerHTML=all.filter(r=>JSON.stringify(r).toLowerCase().includes(q)).map(r=>`<tr><td>${esc(r.hostname)}</td><td>${esc(r.type)}</td><td>${esc(r.target)}</td><td>${esc(r.email)}</td><td>${esc(r.ip)}</td><td>${fmt(r.created)}</td><td><button class="d" data-n="${esc(r.name)}">Delete</button></td></tr>`).join("")}
-async function load(){$("err").textContent="";try{
- const [a,s,r]=await Promise.all(["claims","stats","reports"].map(x=>fetch("/api/admin/"+x,{headers:H()})));
- if(a.status===401){$("err").textContent="Log in to continue.";return}
- all=await a.json();const st=await s.json();const rp=await r.json();
- $("cards").innerHTML=[["Total",st.total],["Last 24h",st.last_24h],["Last 7d",st.last_7d],["Emails",st.unique_emails]].concat(Object.entries(st.by_domain).map(([k,v])=>[k,v])).concat(Object.entries(st.by_type).map(([k,v])=>[k+" records",v])).map(c=>`<div class="c"><b>${esc(c[1])}</b><span>${esc(c[0])}</span></div>`).join("");
- $("reps").innerHTML=rp.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.reason)}</td><td>${esc(x.contact)}</td><td>${fmt(x.created)}</td></tr>`).join("")||"<tr><td colspan=4>None</td></tr>";draw()}catch(e){$("err").textContent="Could not load."}}
-$("go").onclick=async()=>{$("err").textContent="";const r=await fetch("/api/admin/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:$("u").value.trim(),password:$("k").value})});
- if(!r.ok){const j=await r.json().catch(()=>({}));$("err").textContent=typeof j.detail==="string"?j.detail:"Login failed.";return}$("k").value="";load()};
-$("out").onclick=async()=>{await fetch("/api/admin/logout",{method:"POST"});location.reload()};$("q").oninput=draw;
-$("rows").onclick=async e=>{const n=e.target.dataset.n;if(!n||!confirm("Delete "+n+"?"))return;await fetch("/api/admin/claims/"+encodeURIComponent(n),{method:"DELETE",headers:H()});load()};
-$("csv").onclick=async()=>{const r=await fetch("/api/admin/export.csv",{headers:H()});if(!r.ok)return;const u=URL.createObjectURL(await r.blob());const a=document.createElement("a");a.href=u;a.download="claims.csv";a.click()};
-load();
+const toast=m=>{const t=document.createElement("div");t.className="toast";t.textContent=m;$("toasts").appendChild(t);setTimeout(()=>t.remove(),2400)};
+document.documentElement.dataset.theme=localStorage.getItem("theme")||"dark";
+$("th").onclick=()=>{const n=document.documentElement.dataset.theme==="light"?"dark":"light";document.documentElement.dataset.theme=n;localStorage.setItem("theme",n)};
+let all=[],sort={k:"created",d:-1},page=0;const PER=25;
+const ago=t=>{const s=Math.max(1,Math.floor(Date.now()/1e3-t));for(const[u,n]of[["d",86400],["h",3600],["m",60]])if(s>=n)return Math.floor(s/n)+u+" ago";return s+"s ago"};
+const full=t=>new Date(t*1e3).toISOString().slice(0,16).replace("T"," ");
+function filtered(){const q=$("q").value.toLowerCase(),d=$("fd").value,t=$("ft").value;
+ return all.filter(r=>(!d||r.hostname.endsWith("."+d))&&(!t||r.type===t)&&(!q||[r.hostname,r.target,r.email,r.ip].join(" ").toLowerCase().includes(q)))
+ .sort((a,b)=>(a[sort.k]>b[sort.k]?1:a[sort.k]<b[sort.k]?-1:0)*sort.d)}
+function draw(){const f=filtered(),pages=Math.max(1,Math.ceil(f.length/PER));page=Math.min(page,pages-1);const v=f.slice(page*PER,page*PER+PER);
+ $("rows").innerHTML=v.map(r=>`<tr><td class="h">${esc(r.hostname)} <button class="s" data-c="${esc(r.hostname)}">Copy</button></td><td><span class="tag">${esc(r.type)}</span></td><td class="t">${esc(r.target)}</td><td>${esc(r.email)}</td><td>${esc(r.ip)}</td><td title="${full(r.created)}">${ago(r.created)}</td><td><button class="d" data-n="${esc(r.name)}">Delete</button></td></tr>`).join("");
+ $("em").style.display=f.length?"none":"block";$("pi").textContent=f.length+" of "+all.length+" claims, page "+(page+1)+"/"+pages;$("pp").disabled=page===0;$("pn").disabled=page>=pages-1}
+function bars(o){const m=Math.max(1,...Object.values(o));return '<div class="bars">'+Object.entries(o).map(([k,v])=>`<div class="bar"><i style="width:${Math.round(v/m*90)}%"></i>${esc(k)} ${v}</div>`).join("")+"</div>"}
+async function load(){const R=await Promise.all(["claims","stats","reports"].map(x=>fetch("/api/admin/"+x)));
+ if(R[0].status===401){$("app").style.display="none";$("login").style.display="grid";return false}
+ all=await R[0].json();const st=await R[1].json(),rp=await R[2].json();$("login").style.display="none";$("app").style.display="block";
+ $("cards").innerHTML=[["Total claims",st.total,"var(--gold)"],["Last 24h",st.last_24h,"var(--ok)"],["Last 7 days",st.last_7d,"#6aa7ff"],["Unique emails",st.unique_emails,"#c792ea"]].map(c=>`<div class="c" style="--a:${c[2]}"><b>${esc(c[1])}</b><span>${c[0]}</span></div>`).join("")
+  +`<div class="c"><span>By domain</span>${bars(st.by_domain)}</div><div class="c" style="--a:#6aa7ff"><span>By record type</span>${bars(st.by_type)}</div>`;
+ const cur=$("fd").value;$("fd").innerHTML='<option value="">All domains</option>'+Object.keys(st.by_domain).map(d=>`<option>${esc(d)}</option>`).join("");$("fd").value=cur;
+ $("rc").textContent=rp.length?"("+rp.length+")":"";
+ $("reps").innerHTML=rp.map(x=>`<tr><td class="h">${esc(x.name)}</td><td>${esc(x.reason)}</td><td>${esc(x.contact)}</td><td title="${full(x.created)}">${ago(x.created)}</td></tr>`).join("")||'<tr><td colspan="4" class="empty">No reports. Nice.</td></tr>';
+ draw();return true}
+$("login").onsubmit=async e=>{e.preventDefault();$("err").textContent="";const r=await fetch("/api/admin/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:$("u").value.trim(),password:$("k").value})});
+ if(!r.ok){const j=await r.json().catch(()=>({}));$("err").textContent=typeof j.detail==="string"?j.detail:"Login failed.";return}$("k").value="";await load()};
+$("out").onclick=async()=>{await fetch("/api/admin/logout",{method:"POST"});location.reload()};
+$("rf").onclick=async()=>{await load();toast("Refreshed")};
+["q","fd","ft"].forEach(i=>$(i).addEventListener("input",()=>{page=0;draw()}));
+$("pp").onclick=()=>{page--;draw()};$("pn").onclick=()=>{page++;draw()};
+document.querySelector("thead").addEventListener("click",e=>{const k=e.target.dataset.s;if(!k)return;sort=sort.k===k?{k,d:-sort.d}:{k,d:1};draw()});
+$("rows").addEventListener("click",async e=>{const n=e.target.dataset.n,c=e.target.dataset.c;
+ if(c){navigator.clipboard.writeText(c).then(()=>toast("Copied "+c));return}
+ if(!n||!confirm("Delete "+n+"? This removes its DNS record."))return;const r=await fetch("/api/admin/claims/"+encodeURIComponent(n),{method:"DELETE"});toast(r.ok?"Deleted "+n:"Delete failed");load()});
+$("csv").onclick=async()=>{const r=await fetch("/api/admin/export.csv");if(!r.ok)return;const a=document.createElement("a");a.href=URL.createObjectURL(await r.blob());a.download="claims.csv";a.click()};
+const tab=t=>{$("pc").style.display=t?"none":"block";$("pr").style.display=t?"block":"none";$("tc").setAttribute("aria-pressed",!t);$("tr").setAttribute("aria-pressed",!!t)};
+$("tc").onclick=()=>tab(0);$("tr").onclick=()=>tab(1);
+document.addEventListener("keydown",e=>{if(e.key==="/"&&!/INPUT|SELECT/.test(document.activeElement.tagName)&&$("app").style.display==="block"){e.preventDefault();$("q").focus()}});
+$("app").style.display="none";load();
 </script></body></html>
