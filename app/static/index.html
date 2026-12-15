@@ -81,7 +81,8 @@ footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--mut);fon
 <p class="s">Where should this address send visitors?</p>
 <div class="seg" role="group" aria-label="Record type">
 <button type="button" id="t-CNAME" aria-pressed="true">CNAME: a hostname</button>
-<button type="button" id="t-A" aria-pressed="false">A: an IP address</button></div>
+<button type="button" id="t-A" aria-pressed="false">A: IPv4</button>
+<button type="button" id="t-AAAA" aria-pressed="false">AAAA: IPv6</button></div>
 <p class="hint" id="thint"></p>
 <div class="presets" id="presets" aria-label="Quick fill"></div>
 <div class="grid">
@@ -120,7 +121,7 @@ footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--mut);fon
 <button class="go" id="chk" type="button">Check status</button></div>
 <div class="mng" style="margin-top:12px">
 <div class="f"><label for="nt">New target (to change where it points)</label><input id="nt" placeholder="new-site.onrender.com or an IPv4" autocapitalize="off"></div>
-<div class="f"><label for="ntt">Record type</label><select id="ntt" style="width:100%;padding:13px 14px;border-radius:11px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:15px var(--mono)"><option>CNAME</option><option>A</option></select></div>
+<div class="f"><label for="ntt">Record type</label><select id="ntt" style="width:100%;padding:13px 14px;border-radius:11px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:15px var(--mono)"><option>CNAME</option><option>A</option><option>AAAA</option></select></div>
 <button class="go" id="upd" type="button">Update</button></div>
 <div style="margin-top:12px"><button class="go" id="rel" type="button" style="width:auto;display:inline-block;padding:11px 22px;border-color:var(--bad);color:var(--bad)">Release this name</button></div>
 <div id="rmsg" role="status" aria-live="polite" style="margin-top:14px"></div></section>
@@ -130,12 +131,12 @@ footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--mut);fon
 <script>
 const $=id=>document.getElementById(id);let base="ntando.opik.net",short="ntando",doms=[],type="CNAME",t,seq=0;
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const PRESETS={CNAME:[["Render","my-site.onrender.com"],["Vercel","cname.vercel-dns.com"],["Netlify","my-site.netlify.app"],["GitHub Pages","username.github.io"]],A:[["Render IP","216.24.57.1"]]};
-function setType(x){type=x;["CNAME","A"].forEach(k=>$("t-"+k).setAttribute("aria-pressed",k===x));
- $("target").placeholder=x==="A"?"203.0.113.10":"my-site.onrender.com";
- $("thint").textContent=x==="A"?"For your own server, or hosts that give you a fixed IPv4 address.":"Best for hosted sites. Use the address your host gave you, like my-site.onrender.com.";
+const PRESETS={AAAA:[],CNAME:[["Render","my-site.onrender.com"],["Vercel","cname.vercel-dns.com"],["Netlify","my-site.netlify.app"],["GitHub Pages","username.github.io"]],A:[["Render IP","216.24.57.1"]]};
+function setType(x){type=x;["CNAME","A","AAAA"].forEach(k=>$("t-"+k).setAttribute("aria-pressed",k===x));
+ $("target").placeholder=x==="A"?"203.0.113.10":x==="AAAA"?"2001:db8::1":"my-site.onrender.com";
+ $("thint").textContent=x==="AAAA"?"For servers with a public IPv6 address.":x==="A"?"For your own server, or hosts that give you a fixed IPv4 address.":"Best for hosted sites. Use the address your host gave you, like my-site.onrender.com.";
  $("presets").innerHTML=PRESETS[x].map(p=>`<button type="button" data-v="${esc(p[1])}">${esc(p[0])}</button>`).join("")}
-$("t-CNAME").onclick=()=>setType("CNAME");$("t-A").onclick=()=>setType("A");
+$("t-CNAME").onclick=()=>setType("CNAME");$("t-A").onclick=()=>setType("A");$("t-AAAA").onclick=()=>setType("AAAA");
 $("presets").addEventListener("click",e=>{const v=e.target.dataset.v;if(v){$("target").value=v;$("target").focus()}});
 setType("CNAME");
 fetch("/api/config").then(r=>r.json()).then(c=>{base=c.base_domain;short=base.split(".")[0];$("lead-base").textContent="name."+short;
@@ -170,6 +171,11 @@ $("claim").addEventListener("submit",async e=>{
    Next: add <b>${esc(j.hostname)}</b> as a custom domain in your host's dashboard so it can issue the HTTPS certificate.</div>`;
   $("cp").onclick=async()=>{try{await navigator.clipboard.writeText(j.manage_token);$("cp").textContent="Copied"}catch(_){}};
   b.style.display="none";
+  const badge=document.createElement("p");badge.className="hint";badge.textContent="Checking DNS...";$("msg").appendChild(badge);
+  let tries=0;const poll=async()=>{try{const x=await(await fetch("/api/status?name="+encodeURIComponent(j.hostname))).json();
+   if(x.live){badge.className="ok";badge.textContent="DNS is live. Your address now resolves.";return}}catch(_){}
+   if(++tries<18){badge.textContent="Waiting for DNS to propagate... ("+tries+")";setTimeout(poll,10000)}else badge.textContent="Not resolving yet. Use Check status below in a few minutes."};
+  setTimeout(poll,4000);
  }catch(err){$("msg").className="bad";$("msg").textContent="Network error. Check your connection and try again."}
  finally{b.disabled=false}
 });

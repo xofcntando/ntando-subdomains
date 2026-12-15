@@ -68,6 +68,7 @@ def make_key(label: str, suffix: str = "", domain: str = "") -> str:
     return f"{key}.{domain}" if domain and domain != BASE_DOMAIN else key
 
 
+STATIC = Path(__file__).parent / "static"
 log = logging.getLogger("ntando")
 app = FastAPI(title="Ntando Subdomains", docs_url="/docs")
 
@@ -192,7 +193,7 @@ def db():
 
 class Claim(BaseModel):
     name: str
-    type: Literal["CNAME", "A"] = "CNAME"
+    type: Literal["CNAME", "A", "AAAA"] = "CNAME"
     target: str
     email: EmailStr
     suffix: str = ""
@@ -233,7 +234,20 @@ def check_name(name: str) -> str | None:
     return None
 
 
+BLOCKED_TARGETS = [x.strip().lower() for x in os.getenv("BLOCKED_TARGETS", "bit.ly,tinyurl.com,t.co,goo.gl,is.gd,cutt.ly").split(",") if x.strip()]
+
+
 def check_target(t: str, target: str) -> str | None:
+    if any(target == b or target.endswith("." + b) for b in BLOCKED_TARGETS):
+        return "That target is not allowed."
+    if t == "AAAA":
+        try:
+            ip = ipaddress.ip_address(target)
+        except ValueError:
+            return "AAAA record target must be an IPv6 address."
+        if ip.version != 6 or not ip.is_global:
+            return "AAAA record must point to a public IPv6 address."
+        return None
     if t == "A":
         try:
             ip = ipaddress.ip_address(target)
@@ -274,7 +288,7 @@ async def dynu_create(name: str, rtype: str, target: str) -> str:
     async with httpx.AsyncClient(timeout=15) as c:
         did = await dynu_domain_id(c)
         body = {"nodeName": name, "recordType": rtype, "ttl": 300, "state": True}
-        body["host" if rtype == "CNAME" else "ipv4Address"] = target
+        body["host" if rtype == "CNAME" else ("ipv6Address" if rtype == "AAAA" else "ipv4Address")] = target
         r = await c.post(f"{DYNU}/dns/{did}/record", json=body,
                          headers={"API-Key": DYNU_API_KEY, "Accept": "application/json"})
     try:
@@ -462,6 +476,38 @@ def report(body: Report, req: Request):
     return {"received": True}
 
 
+@app.get("/api/admin/stats")
+def admin_stats(x_admin_key: str | None = Header(None)):
+    admin(x_admin_key)
+    rows = db().all()
+    now = int(time.time())
+    by_domain, by_type = {}, {}
+    for r in rows:
+        d = domain_of(r["name"])
+        by_domain[d] = by_domain.get(d, 0) + 1
+        by_type[r["type"]] = by_type.get(r["type"], 0) + 1
+    return {"total": len(rows), "last_24h": sum(1 for r in rows if r["created"] > now - 86400),
+            "last_7d": sum(1 for r in rows if r["created"] > now - 7 * 86400),
+            "by_domain": by_domain, "by_type": by_type, "unique_emails": len({r["email"] for r in rows})}
+
+
+@app.get("/api/admin/export.csv")
+def admin_export(x_admin_key: str | None = Header(None)):
+    admin(x_admin_key)
+    import csv, io
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["hostname", "type", "target", "email", "ip", "created", "status"])
+    for r in db().all():
+        w.writerow([host_of(r["name"]), r["type"], r["target"], r["email"], r["ip"], r["created"], r["status"]])
+    return Response(buf.getvalue(), media_type="text/csv")
+
+
+@app.get("/admin", include_in_schema=False)
+def admin_page():
+    return FileResponse(STATIC / "admin.html", headers={"X-Robots-Tag": "noindex"})
+
+
 @app.get("/api/admin/reports")
 def admin_reports(x_admin_key: str | None = Header(None)):
     admin(x_admin_key)
@@ -472,7 +518,7 @@ def admin_reports(x_admin_key: str | None = Header(None)):
 
 @app.get("/robots.txt", include_in_schema=False)
 def robots():
-    return Response("User-agent: *\nAllow: /\n", media_type="text/plain")
+    return Response("User-agent: *\nAllow: /\nDisallow: /admin\n", media_type="text/plain")
 
 
 @app.get("/api/stats")
@@ -495,14 +541,14 @@ async def status(name: str):
     try:
         async with httpx.AsyncClient(timeout=8) as c:
             r = await c.get("https://dns.google/resolve", params={"name": host, "type": rtype})
-        answers = [a["data"].rstrip(".") for a in r.json().get("Answer", []) if a.get("type") in (1, 5)]
+        answers = [a["data"].rstrip(".") for a in r.json().get("Answer", []) if a.get("type") in (1, 5, 28)]
     except Exception:
         raise HTTPException(502, "Could not check DNS right now. Try again shortly.")
     return {"hostname": host, "type": rtype, "target": row["target"], "live": bool(answers), "records": answers}
 
 
 class Update(BaseModel):
-    type: Literal["CNAME", "A"] = "CNAME"
+    type: Literal["CNAME", "A", "AAAA"] = "CNAME"
     target: str
 
     @field_validator("target")
@@ -607,7 +653,6 @@ async def admin_delete(name: str, x_admin_key: str | None = Header(None)):
     return {"removed": name}
 
 
-STATIC = Path(__file__).parent / "static"
 
 
 @app.get("/favicon.ico", include_in_schema=False)
