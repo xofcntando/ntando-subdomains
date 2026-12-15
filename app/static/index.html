@@ -70,10 +70,24 @@ details{border-bottom:1px solid var(--line);padding:18px 0}summary{cursor:pointe
 .skel{display:inline-block;width:120px;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line),var(--panel),var(--line));background-size:200% 100%;animation:sh 1.2s linear infinite}@keyframes sh{to{background-position:-200% 0}}
 #toasts{position:fixed;right:18px;bottom:18px;display:grid;gap:8px;z-index:50}.toast{background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:rise .2s ease-out}
 footer{border-top:1px solid var(--line);padding:34px 0 56px;color:var(--mut);font-size:14px}footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+
+.rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}.rv.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}}
+.bento>div{position:relative;overflow:hidden;transition:border-color .2s,transform .2s}.bento>div::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--gold) 16%,transparent),transparent 70%)}
+.bento>div:hover{border-color:color-mix(in srgb,var(--gold) 55%,var(--line));transform:translateY(-2px)}.bento>div:hover::after{opacity:1}
+.bar{background:linear-gradient(var(--panel),var(--panel)) padding-box,linear-gradient(110deg,var(--gold),var(--acc2),var(--gold)) border-box;background-size:100% 100%,250% 100%;border:1.5px solid transparent;animation:flow 6s linear infinite}
+@keyframes flow{to{background-position:0 0,250% 0}}
+.kbd{font:12px var(--mono);border:1px solid var(--line);border-radius:7px;padding:2px 7px;color:var(--mut)}
+#pal{position:fixed;inset:0;z-index:60;display:none;align-items:flex-start;justify-content:center;padding-top:14vh;background:rgba(5,5,12,.6);backdrop-filter:blur(5px)}#pal.show{display:flex}
+#pal .box{width:min(560px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 40px 90px -30px rgba(0,0,0,.8);overflow:hidden;animation:rise .15s ease-out}
+#pal input{width:100%;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:17px var(--sans);padding:18px 20px;outline:none}
+#pal ul{list-style:none;margin:0;padding:8px;max-height:50vh;overflow:auto}#pal li{display:flex;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:10px;cursor:pointer;color:var(--ink)}#pal li small{color:var(--mut);font:12px var(--mono)}#pal li.sel{background:color-mix(in srgb,var(--gold) 16%,transparent)}
+#cf{position:fixed;inset:0;pointer-events:none;z-index:70}
+.term pre .ln{display:block;opacity:0;transition:opacity .3s}.term pre .ln.on{opacity:1}
 dialog::backdrop{background:rgba(5,5,12,.7);backdrop-filter:blur(4px)}
 </style></head><body>
 <nav><div class="wrap"><div class="brand"><img src="/static/logo.svg" alt=""><span>ntando<i>.</i></span></div>
-<div class="r"><a class="l" href="#about">About</a><a class="l" href="#how">How it works</a><a class="l" href="#faq">FAQ</a><a class="l" href="#manage">Manage</a><a class="l" href="#" id="authbtn">Log in</a><button class="tgl" id="theme" aria-label="Toggle light and dark theme" title="Toggle theme">&#9680;</button></div></div></nav>
+<div class="r"><a class="l" href="#about">About</a><a class="l" href="#how">How it works</a><a class="l" href="#faq">FAQ</a><a class="l" href="#manage">Manage</a><a class="l" href="#" id="kb" title="Command palette"><span class="kbd">Ctrl K</span></a><a class="l" href="#" id="authbtn">Log in</a><button class="tgl" id="theme" aria-label="Toggle light and dark theme" title="Toggle theme">&#9680;</button></div></div></nav>
 
 <main class="wrap">
 <header class="hero"><div>
@@ -177,6 +191,8 @@ dialog::backdrop{background:rgba(5,5,12,.7);backdrop-filter:blur(4px)}
 <div id="am" class="bad" style="min-height:22px;margin-top:10px;font-size:14px"></div>
 <button class="go" id="asub" type="submit" style="margin-top:6px">Log in</button>
 <p class="hint" style="text-align:center;margin:14px 0 0"><a href="#" id="aswap">New here? Create an account</a> &nbsp;&middot;&nbsp; <a href="#" id="aclose">Close</a></p></form></dialog>
+<div id="pal" role="dialog" aria-label="Command palette"><div class="box"><input id="pq" placeholder="Type a command... (claim, guides, login, theme)" autocomplete="off"><ul id="pl"></ul></div></div>
+<canvas id="cf"></canvas>
 <div id="toasts" aria-live="polite"></div>
 <script>
 const $=id=>document.getElementById(id);let base="ntando.opik.net",short="ntando",doms=[],type="CNAME",t,seq=0;
@@ -313,4 +329,44 @@ $("delacc").onclick=async()=>{if(!confirm("Delete your account? Your names stay 
  const r=await fetch("/api/me/delete",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password:p})});const j=await r.json().catch(()=>({}));
  if(r.ok){toast("Account deleted");refreshMe()}else toast(typeof j.detail==="string"?j.detail:"Could not delete")};
 refreshMe();
+
+/* ---- advanced UI v2 ---- */
+(function(){
+ // scroll reveal
+ const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.12});
+ document.querySelectorAll(".bento>div,.rec,details,section>h2,.sub").forEach((el,i)=>{el.classList.add("rv");el.style.transitionDelay=(i%4)*70+"ms";io.observe(el)});
+ // card spotlight
+ document.querySelectorAll(".bento>div").forEach(c=>c.addEventListener("pointermove",e=>{const r=c.getBoundingClientRect();c.style.setProperty("--mx",e.clientX-r.left+"px");c.style.setProperty("--my",e.clientY-r.top+"px")}));
+ // terminal line-by-line
+ const pre=document.querySelector(".term pre");if(pre){const cur='<span class="cur"></span>';const lines=pre.innerHTML.replace(cur,"").split("\n");
+  pre.innerHTML=lines.map(l=>`<span class="ln">${l}</span>`).join("")+cur;const ls=[...pre.querySelectorAll(".ln")];
+  const run=()=>{ls.forEach(l=>l.classList.remove("on"));ls.forEach((l,i)=>setTimeout(()=>l.classList.add("on"),500+i*750));setTimeout(run,500+ls.length*750+4500)};run()}
+ // command palette
+ const pal=$("pal"),pq=$("pq"),pl=$("pl");let sel=0,items=[];
+ const go=id=>()=>{const el=$(id);if(el)el.scrollIntoView({behavior:"smooth"})};
+ const cmds=[["Claim a name","focus the search",()=>{window.scrollTo({top:0,behavior:"smooth"});setTimeout(()=>$("name").focus(),300)}],
+  ["Surprise me with a name","random free names",()=>{window.scrollTo({top:0,behavior:"smooth"});$("rnd").click()}],
+  ["About","what this is",go("about")],["How it works","3 steps",go("how")],["Setup guides","Render, Vercel, Netlify...",go("guides")],
+  ["Manage a name","check, update, release",go("manage")],["FAQ","questions",go("faq")],
+  ["Log in / out","account",()=>$("authbtn").click()],["Toggle theme","light or dark",()=>$("theme").click()],["Report abuse","tell us about a bad name",()=>$("rep").click()]];
+ function paint(){const q=pq.value.toLowerCase();items=cmds.filter(c=>(c[0]+" "+c[1]).toLowerCase().includes(q));sel=Math.min(sel,Math.max(0,items.length-1));
+  pl.innerHTML=items.map((c,i)=>`<li class="${i===sel?"sel":""}" data-i="${i}"><span>${esc(c[0])}</span><small>${esc(c[1])}</small></li>`).join("")||'<li><small>No matches</small></li>'}
+ const open=()=>{pal.classList.add("show");pq.value="";sel=0;paint();setTimeout(()=>pq.focus(),20)},close=()=>pal.classList.remove("show");
+ const run=i=>{const c=items[i];if(c){close();c[2]()}};
+ $("kb").onclick=e=>{e.preventDefault();open()};
+ pq.addEventListener("input",()=>{sel=0;paint()});
+ pl.addEventListener("click",e=>{const li=e.target.closest("li");if(li&&li.dataset.i!=null)run(+li.dataset.i)});
+ pal.addEventListener("click",e=>{if(e.target===pal)close()});
+ document.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();pal.classList.contains("show")?close():open();return}
+  if(!pal.classList.contains("show"))return;
+  if(e.key==="Escape")close();else if(e.key==="ArrowDown"){e.preventDefault();sel=(sel+1)%Math.max(1,items.length);paint()}
+  else if(e.key==="ArrowUp"){e.preventDefault();sel=(sel-1+items.length)%Math.max(1,items.length);paint()}else if(e.key==="Enter"){e.preventDefault();run(sel)}});
+ // confetti on a successful claim
+ function confetti(){const cv=$("cf"),x=cv.getContext("2d");cv.width=innerWidth;cv.height=innerHeight;const cols=["#c6ff3d","#8b7bff","#5af0a6","#ffd166","#ff6b7a"];
+  const ps=Array.from({length:110},()=>({x:innerWidth/2,y:innerHeight*.45,vx:(Math.random()-.5)*14,vy:-Math.random()*13-3,s:Math.random()*7+4,c:cols[Math.random()*5|0],r:Math.random()*6,vr:(Math.random()-.5)*.4}));
+  let f=0;(function t(){x.clearRect(0,0,cv.width,cv.height);ps.forEach(p=>{p.vy+=.35;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/2,p.s,p.s*.6);x.restore()});
+   if(++f<110)requestAnimationFrame(t);else x.clearRect(0,0,cv.width,cv.height)})()}
+ if(!matchMedia("(prefers-reduced-motion: reduce)").matches)new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1&&(n.classList.contains("done")||n.querySelector&&n.querySelector(".done")))confetti()}).observe($("msg"),{childList:true,subtree:true});
+})();
 </script></body></html>
