@@ -14,6 +14,13 @@ MAX_PER_EMAIL = int(os.getenv("MAX_PER_EMAIL", "3"))
 # Extra endings that all live inside the same DNS zone, e.g. name.mods.ntando.opik.net.
 # "" (the plain ending) is always offered and stays the default.
 SUFFIXES = [x.strip().lower() for x in os.getenv("SUFFIXES", "mods,zim,dev,app,ai,shop,store,studio,blog,portfolio,cloud,tech,games,music,art,bots,web,hub,live,tv,kids,pro,tools,farm,io,co,xyz,site,online,club,fun,space,life,world,zone,team,social,news,media,vip,gg,lol,one,link,page,wiki,design,agency,works,network,digital,systems,email,host,codes,fyi").split(",") if x.strip()]
+# Extra base domains served alongside BASE_DOMAIN. Their DNS is managed through DNSHE.
+EXTRA_DOMAINS = [d.strip().strip(".").lower() for d in os.getenv("EXTRA_DOMAINS", "ntando.bot.cd").split(",") if d.strip()]
+DOMAINS = [BASE_DOMAIN] + [d for d in EXTRA_DOMAINS if d != BASE_DOMAIN]
+DNSHE_API_KEY = os.getenv("DNSHE_API_KEY", "")
+DNSHE_API_SECRET = os.getenv("DNSHE_API_SECRET", "")
+DNSHE = "https://api005.dnshe.com/index.php"
+_DNSHE_IDS: dict = {}
 CLAIMS_PER_IP_HOUR = int(os.getenv("CLAIMS_PER_IP_HOUR", "5"))
 CF_API_TOKEN = os.getenv("CF_API_TOKEN", "")
 CF_ZONE_ID = os.getenv("CF_ZONE_ID", "")
@@ -34,6 +41,32 @@ RESERVED = {
 RESERVED |= set(SUFFIXES)
 NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$")
 HOST_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+
+def domain_of(key: str) -> str:
+    """Claims on the primary domain are stored as `name[.ending]`; claims on an extra domain as the full hostname."""
+    for d in DOMAINS[1:]:
+        if key.endswith("." + d):
+            return d
+    return BASE_DOMAIN
+
+
+def host_of(key: str) -> str:
+    return key if domain_of(key) != BASE_DOMAIN else f"{key}.{BASE_DOMAIN}"
+
+
+def rel_of(key: str) -> str:
+    d = domain_of(key)
+    return key.removesuffix("." + d) if d != BASE_DOMAIN else key
+
+
+def norm(name: str) -> str:
+    return name.strip().lower().rstrip(".").removesuffix("." + BASE_DOMAIN)
+
+
+def make_key(label: str, suffix: str = "", domain: str = "") -> str:
+    key = f"{label}.{suffix}" if suffix else label
+    return f"{key}.{domain}" if domain and domain != BASE_DOMAIN else key
+
 
 log = logging.getLogger("ntando")
 app = FastAPI(title="Ntando Subdomains", docs_url="/docs")
@@ -163,6 +196,15 @@ class Claim(BaseModel):
     target: str
     email: EmailStr
     suffix: str = ""
+    domain: str = ""
+
+    @field_validator("domain")
+    @classmethod
+    def v_domain(cls, v):
+        v = (v or "").strip().strip(".").lower()
+        if v and v not in DOMAINS:
+            raise ValueError("unknown domain")
+        return "" if v == BASE_DOMAIN else v
 
     @field_validator("name")
     @classmethod
@@ -202,7 +244,7 @@ def check_target(t: str, target: str) -> str | None:
         return None
     if not HOST_RE.match(target):
         return "CNAME target must be a valid hostname."
-    if target == BASE_DOMAIN or target.endswith("." + BASE_DOMAIN):
+    if any(target == d or target.endswith("." + d) for d in DOMAINS):
         return "CNAME cannot point back into this domain."
     return None
 
@@ -251,8 +293,63 @@ async def dynu_delete(ref: str):
         await c.delete(f"{DYNU}/dns/{did}/record/{rid}", headers={"API-Key": DYNU_API_KEY})
 
 
+def _dnshe_headers():
+    return {"X-API-Key": DNSHE_API_KEY, "X-API-Secret": DNSHE_API_SECRET}
+
+
+async def dnshe_subdomain_id(c: httpx.AsyncClient, domain: str) -> int:
+    if domain in _DNSHE_IDS:
+        return _DNSHE_IDS[domain]
+    env = os.getenv("DNSHE_SUBDOMAIN_ID", "")
+    if env and len(EXTRA_DOMAINS) == 1:
+        _DNSHE_IDS[domain] = int(env)
+        return _DNSHE_IDS[domain]
+    r = await c.get(DNSHE, params={"m": "domain_hub", "endpoint": "subdomains", "action": "list", "per_page": 500,
+                                   "fields": "id,full_domain"}, headers=_dnshe_headers())
+    try:
+        rows = r.json().get("subdomains", [])
+    except ValueError:
+        raise HTTPException(502, "DNS provider returned an invalid response.")
+    for row in rows:
+        if str(row.get("full_domain", "")).lower() == domain:
+            _DNSHE_IDS[domain] = int(row["id"])
+            return _DNSHE_IDS[domain]
+    raise HTTPException(502, "DNS provider: domain not found in the DNSHE account.")
+
+
+async def dnshe_create(key: str, rtype: str, target: str) -> str:
+    async with httpx.AsyncClient(timeout=20) as c:
+        sid = await dnshe_subdomain_id(c, domain_of(key))
+        r = await c.post(DNSHE, params={"m": "domain_hub", "endpoint": "dns_records", "action": "create"}, headers=_dnshe_headers(),
+                         json={"subdomain_id": sid, "type": rtype, "name": rel_of(key), "content": target, "ttl": 600})
+    try:
+        j = r.json()
+    except ValueError:
+        j = {}
+    if not j.get("success") or not j.get("id"):
+        log.warning("DNSHE rejected record: %s %s", r.status_code, r.text[:200])
+        raise HTTPException(502, "DNS provider rejected the record.")
+    return f"dnshe:{j['id']}"
+
+
+async def dnshe_delete(ref: str):
+    async with httpx.AsyncClient(timeout=20) as c:
+        r = await c.post(DNSHE, params={"m": "domain_hub", "endpoint": "dns_records", "action": "delete"}, headers=_dnshe_headers(),
+                         json={"id": int(ref.split(":", 1)[1])})
+    if r.status_code >= 400:
+        log.warning("DNSHE delete failed: %s %s", r.status_code, r.text[:200])
+
+
+def auto_dns_for(domain: str) -> bool:
+    if domain == BASE_DOMAIN:
+        return bool(DYNU_API_KEY or (CF_API_TOKEN and CF_ZONE_ID))
+    return bool(DNSHE_API_KEY and DNSHE_API_SECRET)
+
+
 async def cf_create(name: str, rtype: str, target: str) -> str | None:
     try:
+        if domain_of(name) != BASE_DOMAIN:
+            return await dnshe_create(name, rtype, target) if auto_dns_for(domain_of(name)) else None
         if DYNU_API_KEY:
             return await dynu_create(name, rtype, target)
         if not (CF_API_TOKEN and CF_ZONE_ID):
@@ -278,6 +375,8 @@ async def cf_create(name: str, rtype: str, target: str) -> str | None:
 async def cf_delete(cf_id: str | None):
     """Best effort: a DNS provider outage must not make a name impossible to release."""
     try:
+        if cf_id and cf_id.startswith("dnshe:"):
+            return await dnshe_delete(cf_id)
         if cf_id and cf_id.startswith("dynu:"):
             return await dynu_delete(cf_id)
         if not (cf_id and CF_API_TOKEN and CF_ZONE_ID):
@@ -303,27 +402,32 @@ def health():
 
 @app.get("/api/config")
 def config():
-    return {"base_domain": BASE_DOMAIN, "auto_dns": bool(DYNU_API_KEY or (CF_API_TOKEN and CF_ZONE_ID)),
-            "suffixes": SUFFIXES}
+    return {"base_domain": BASE_DOMAIN, "auto_dns": auto_dns_for(BASE_DOMAIN), "suffixes": SUFFIXES,
+            "domains": [{"name": d, "auto_dns": auto_dns_for(d)} for d in DOMAINS]}
 
 
 @app.get("/api/check")
-def check(name: str, suffix: str = ""):
+def check(name: str, suffix: str = "", domain: str = ""):
     name = name.strip().lower()
     suffix = suffix.strip().strip(".").lower()
+    domain = domain.strip().strip(".").lower()
+    if domain and domain not in DOMAINS:
+        return {"name": name, "available": False, "reason": "Unknown domain."}
+    if domain == BASE_DOMAIN:
+        domain = ""
     if suffix and suffix not in SUFFIXES:
         return {"name": name, "available": False, "reason": "Unknown ending."}
     err = check_name(name)
     if err:
         return {"name": name, "available": False, "reason": err}
-    key = f"{name}.{suffix}" if suffix else name
+    key = make_key(name, suffix, domain)
     taken = db().get(key)
     out = {"name": name, "available": not taken, "reason": "Already taken." if taken else None,
-           "hostname": f"{key}.{BASE_DOMAIN}"}
+           "hostname": host_of(key)}
     if taken:
         alts = []
         for cand in (f"{name}-hq", f"my-{name}", f"{name}-online", f"get-{name}", f"{name}-app"):
-            if len(cand) <= 30 and not check_name(cand) and not db().get(f"{cand}.{suffix}" if suffix else cand):
+            if len(cand) <= 30 and not check_name(cand) and not db().get(make_key(cand, suffix, domain)):
                 alts.append(cand)
             if len(alts) == 3:
                 break
@@ -342,7 +446,7 @@ _REPORTS = []
 
 @app.post("/api/report", status_code=201)
 def report(body: Report, req: Request):
-    name = body.name.strip().lower().removesuffix("." + BASE_DOMAIN)
+    name = norm(body.name)
     if not db().get(name):
         raise HTTPException(404, "That name has not been claimed.")
     rec = {"name": name, "reason": body.reason.strip()[:500], "contact": body.contact.strip()[:120],
@@ -382,11 +486,11 @@ def stats():
 @app.get("/api/status")
 async def status(name: str):
     """Is the DNS record for a claimed name live yet? Public, read-only."""
-    name = name.strip().lower().removesuffix("." + BASE_DOMAIN)
+    name = norm(name)
     row = db().get(name)
     if not row:
         raise HTTPException(404, "That name has not been claimed.")
-    host = f"{name}.{BASE_DOMAIN}"
+    host = host_of(name)
     rtype = row["type"]
     try:
         async with httpx.AsyncClient(timeout=8) as c:
@@ -409,7 +513,7 @@ class Update(BaseModel):
 
 @app.put("/api/claim/{name}")
 async def update_claim(name: str, body: Update, x_manage_token: str = Header(...)):
-    name = name.lower()
+    name = norm(name)
     row = db().get(name)
     if not row or not secrets.compare_digest(row["manage_token"], x_manage_token):
         raise HTTPException(404, "Not found or wrong token.")
@@ -434,7 +538,7 @@ async def update_claim(name: str, body: Update, x_manage_token: str = Header(...
     except Exception:
         log.exception("Failed to update claim %s", name)
         raise HTTPException(503, "Could not save the change. Try again shortly.")
-    return {"hostname": f"{name}.{BASE_DOMAIN}", "type": body.type, "target": body.target}
+    return {"hostname": host_of(name), "type": body.type, "target": body.target}
 
 
 @app.post("/api/claim", status_code=201)
@@ -443,7 +547,7 @@ async def claim(body: Claim, req: Request):
     if err:
         raise HTTPException(422, err)
     label = body.name
-    key = f"{label}.{body.suffix}" if body.suffix else label
+    key = make_key(label, body.suffix, body.domain)
     ip = client_ip(req)
     now = int(time.time())
     st = db()
@@ -466,7 +570,7 @@ async def claim(body: Claim, req: Request):
         await cf_delete(cf_id)
         raise HTTPException(409, "Already taken.")
     return {
-        "hostname": f"{key}.{BASE_DOMAIN}", "type": body.type, "target": body.target,
+        "hostname": host_of(key), "type": body.type, "target": body.target,
         "dns_created": bool(cf_id),
         "manage_token": token,
         "note": "Keep manage_token: it is the only way to release this name. "
@@ -476,28 +580,30 @@ async def claim(body: Claim, req: Request):
 
 @app.delete("/api/claim/{name}")
 async def release(name: str, x_manage_token: str = Header(...)):
-    row = db().get(name.lower())
+    name = norm(name)
+    row = db().get(name)
     if not row or not secrets.compare_digest(row["manage_token"], x_manage_token):
         raise HTTPException(404, "Not found or wrong token.")
     await cf_delete(row.get("cf_id"))
-    db().delete(name.lower())
+    db().delete(name)
     return {"released": name}
 
 
 @app.get("/api/admin/claims")
 def admin_list(x_admin_key: str | None = Header(None)):
     admin(x_admin_key)
-    return [{k: r.get(k) for k in FIELDS if k != "manage_token"} | {"hostname": f"{r['name']}.{BASE_DOMAIN}"} for r in db().all()]
+    return [{k: r.get(k) for k in FIELDS if k != "manage_token"} | {"hostname": host_of(r['name'])} for r in db().all()]
 
 
 @app.delete("/api/admin/claims/{name}")
 async def admin_delete(name: str, x_admin_key: str | None = Header(None)):
     admin(x_admin_key)
-    row = db().get(name.lower())
+    name = norm(name)
+    row = db().get(name)
     if not row:
         raise HTTPException(404, "Not found.")
     await cf_delete(row.get("cf_id"))
-    db().delete(name.lower())
+    db().delete(name)
     return {"removed": name}
 
 

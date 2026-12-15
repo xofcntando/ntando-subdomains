@@ -18,6 +18,9 @@ Reserved-name list, strict name validation, 3 names per email, 5 claims per IP p
 2. Add a custom domain `ntando.opik.net` to the service. At your DNS host, CNAME `ntando` to the `*.onrender.com` address Render shows (remove any existing A record first).
 3. Optional automatic DNS: put the domain on Cloudflare, then set `CF_API_TOKEN` (Zone: DNS Edit) and `CF_ZONE_ID`. Without them, claims are stored and the admin adds the records by hand.
 
+## Extra domains (DNSHE)
+`EXTRA_DOMAINS` (default `ntando.bot.cd`, comma separated) serves more base domains next to `BASE_DOMAIN`. Claims on them are stored as the full hostname (e.g. `name.ntando.bot.cd`). Set `DNSHE_API_KEY` and `DNSHE_API_SECRET` (from my.dnshe.com, Manage domains, API Management) and records are created automatically in the DNSHE-hosted domain. Pass `domain` to `POST /api/claim` and `GET /api/check`; `GET /api/config` lists the domains.
+
 ## Storage
 SQLite at `DATA_DIR` (default `data/`). On the free Render plan the disk is ephemeral, so claims reset on redeploy. Add a persistent disk (paid plan) and set `DATA_DIR=/var/data` for a real launch.
 

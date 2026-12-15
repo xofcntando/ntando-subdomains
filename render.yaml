@@ -14,6 +14,8 @@ services:
         value: ntando.opik.net
       - key: ADMIN_KEY
         generateValue: true
+      - key: EXTRA_DOMAINS
+        value: ntando.bot.cd
       - key: MAX_PER_EMAIL
         value: "3"
       # Optional: set these to create DNS records automatically on Cloudflare.
@@ -21,6 +23,10 @@ services:
       - key: MONGODB_URI
         sync: false
       - key: DYNU_API_KEY
+        sync: false
+      - key: DNSHE_API_KEY
+        sync: false
+      - key: DNSHE_API_SECRET
         sync: false
       - key: CF_API_TOKEN
         sync: false
