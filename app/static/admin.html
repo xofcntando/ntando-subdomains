@@ -10,25 +10,27 @@ button{cursor:pointer;background:var(--gold);color:#241b00;border:0;font-weight:
 table{width:100%;border-collapse:collapse;margin-top:10px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);word-break:break-all;font-size:13px}th{color:var(--mut);font-weight:400}
 h2{margin:28px 0 6px;font-size:18px}.row{display:flex;gap:10px;flex-wrap:wrap}
 </style></head><body><div class="w"><h1>Admin</h1>
-<div class="row"><input id="k" type="password" placeholder="Admin key" style="min-width:260px"><button id="go">Load</button><input id="q" placeholder="Filter claims..." style="flex:1"><button id="csv">Export CSV</button></div>
+<div class="row"><input id="u" placeholder="Username" autocomplete="username"><input id="k" type="password" placeholder="Password" autocomplete="current-password"><button id="go">Log in</button><button id="out" style="background:none;border:1px solid var(--line);color:var(--ink)">Log out</button><input id="q" placeholder="Filter claims..." style="flex:1"><button id="csv">Export CSV</button></div>
 <div id="err" style="color:var(--bad);margin-top:8px"></div>
 <div class="cards" id="cards"></div>
 <h2>Claims</h2><table><thead><tr><th>Hostname</th><th>Type</th><th>Target</th><th>Email</th><th>IP</th><th>Created</th><th></th></tr></thead><tbody id="rows"></tbody></table>
 <h2>Abuse reports</h2><table><thead><tr><th>Name</th><th>Reason</th><th>Contact</th><th>Created</th></tr></thead><tbody id="reps"></tbody></table>
 </div><script>
 const $=i=>document.getElementById(i);const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let all=[];$("k").value=sessionStorage.getItem("ak")||"";
-const H=()=>({"X-Admin-Key":$("k").value.trim()});
+let all=[];
+const H=()=>({});
 const fmt=t=>new Date(t*1000).toISOString().slice(0,16).replace("T"," ");
 function draw(){const q=$("q").value.toLowerCase();$("rows").innerHTML=all.filter(r=>JSON.stringify(r).toLowerCase().includes(q)).map(r=>`<tr><td>${esc(r.hostname)}</td><td>${esc(r.type)}</td><td>${esc(r.target)}</td><td>${esc(r.email)}</td><td>${esc(r.ip)}</td><td>${fmt(r.created)}</td><td><button class="d" data-n="${esc(r.name)}">Delete</button></td></tr>`).join("")}
 async function load(){$("err").textContent="";try{
  const [a,s,r]=await Promise.all(["claims","stats","reports"].map(x=>fetch("/api/admin/"+x,{headers:H()})));
- if(a.status===401){$("err").textContent="Invalid admin key.";return}sessionStorage.setItem("ak",$("k").value.trim());
+ if(a.status===401){$("err").textContent="Log in to continue.";return}
  all=await a.json();const st=await s.json();const rp=await r.json();
  $("cards").innerHTML=[["Total",st.total],["Last 24h",st.last_24h],["Last 7d",st.last_7d],["Emails",st.unique_emails]].concat(Object.entries(st.by_domain).map(([k,v])=>[k,v])).concat(Object.entries(st.by_type).map(([k,v])=>[k+" records",v])).map(c=>`<div class="c"><b>${esc(c[1])}</b><span>${esc(c[0])}</span></div>`).join("");
  $("reps").innerHTML=rp.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.reason)}</td><td>${esc(x.contact)}</td><td>${fmt(x.created)}</td></tr>`).join("")||"<tr><td colspan=4>None</td></tr>";draw()}catch(e){$("err").textContent="Could not load."}}
-$("go").onclick=load;$("q").oninput=draw;
+$("go").onclick=async()=>{$("err").textContent="";const r=await fetch("/api/admin/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:$("u").value.trim(),password:$("k").value})});
+ if(!r.ok){const j=await r.json().catch(()=>({}));$("err").textContent=typeof j.detail==="string"?j.detail:"Login failed.";return}$("k").value="";load()};
+$("out").onclick=async()=>{await fetch("/api/admin/logout",{method:"POST"});location.reload()};$("q").oninput=draw;
 $("rows").onclick=async e=>{const n=e.target.dataset.n;if(!n||!confirm("Delete "+n+"?"))return;await fetch("/api/admin/claims/"+encodeURIComponent(n),{method:"DELETE",headers:H()});load()};
 $("csv").onclick=async()=>{const r=await fetch("/api/admin/export.csv",{headers:H()});if(!r.ok)return;const u=URL.createObjectURL(await r.blob());const a=document.createElement("a");a.href=u;a.download="claims.csv";a.click()};
-if($("k").value)load();
+load();
 </script></body></html>

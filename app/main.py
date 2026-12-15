@@ -275,8 +275,8 @@ def make_session(email: str) -> str:
     return payload + "." + hmac.new(SECRET, payload.encode(), hashlib.sha256).hexdigest()
 
 
-def current_user(req: Request) -> str | None:
-    tok = req.cookies.get("session", "")
+def current_user(req: Request, cookie: str = "session") -> str | None:
+    tok = req.cookies.get(cookie, "")
     try:
         payload, sig = tok.rsplit(".", 1)
         if not hmac.compare_digest(sig, hmac.new(SECRET, payload.encode(), hashlib.sha256).hexdigest()):
@@ -299,6 +299,45 @@ def throttle(kind: str, ip: str, limit: int, window: int):
 def set_session(resp: JSONResponse, req: Request, email: str):
     https = req.headers.get("x-forwarded-proto", req.url.scheme) == "https"
     resp.set_cookie("session", make_session(email), max_age=SESSION_DAYS * 86400, httponly=True, secure=https, samesite="lax", path="/")
+
+
+ADMIN_USER = os.getenv("ADMIN_USER", "")
+ADMIN_PASS = os.getenv("ADMIN_PASS", "")
+
+
+class AdminLogin(BaseModel):
+    username: str
+    password: str
+
+
+@app.post("/api/admin/login")
+def admin_login(body: AdminLogin, req: Request):
+    throttle("adminlogin", client_ip(req), 8, 900)
+    ok = bool(ADMIN_USER and ADMIN_PASS) and secrets.compare_digest(body.username.encode(), ADMIN_USER.encode()) \
+        and secrets.compare_digest(body.password.encode(), ADMIN_PASS.encode())
+    if not ok:
+        raise HTTPException(401, "Wrong username or password.")
+    resp = JSONResponse({"ok": True})
+    https = req.headers.get("x-forwarded-proto", req.url.scheme) == "https"
+    resp.set_cookie("admin_session", make_session("__admin__"), max_age=7 * 86400, httponly=True, secure=https, samesite="strict", path="/")
+    return resp
+
+
+@app.post("/api/admin/logout")
+def admin_logout():
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie("admin_session", path="/")
+    return resp
+
+
+@app.middleware("http")
+async def admin_cookie_auth(request: Request, call_next):
+    """A valid admin session cookie is treated like the admin key on /api/admin/* routes."""
+    if request.url.path.startswith("/api/admin/") and ADMIN_KEY and current_user(request, "admin_session") == "__admin__":
+        hdrs = [(k, v) for k, v in request.scope["headers"] if k != b"x-admin-key"]
+        hdrs.append((b"x-admin-key", ADMIN_KEY.encode()))
+        request.scope["headers"] = hdrs
+    return await call_next(request)
 
 
 class Auth(BaseModel):
