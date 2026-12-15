@@ -1,97 +1,97 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Free subdomains by Ntando</title>
-<meta name="description" content="Claim a free yourname.ntando subdomain and point it at your site. Works with Render, Vercel, Netlify, GitHub Pages and any host.">
+<title>Ntando - free subdomains for your projects</title>
+<meta name="description" content="Claim a free subdomain on ntando.opik.net or ntando.bot.cd and point it at your site. No card, DNS goes live in minutes.">
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#08201a;--panel:#0f362b;--line:#1d5240;--ink:#f1efe6;--mut:#9db8ac;--gold:#f4c430;--ok:#6fe3a5;--bad:#ff7b72;
---sans:"Bricolage Grotesque",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+:root{--bg:#0b0b12;--bg2:#12121c;--panel:#161624;--line:#27273b;--ink:#f4f4fb;--mut:#9a9ab5;--gold:#c6ff3d;--acc2:#8b7bff;--ok:#5af0a6;--bad:#ff6b7a;
+--sans:"Space Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;--r:18px}
+[data-theme=light]{--bg:#f7f7fb;--bg2:#ffffff;--panel:#ffffff;--line:#e3e3ee;--ink:#14141f;--mut:#62627a;--gold:#5b3df5;--acc2:#a4e600;--ok:#0f9d5f;--bad:#d6334a}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
-a{color:var(--gold)}a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
-nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0}
-nav .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.01em}
-nav .brand img{width:34px;height:34px}nav .brand i{font-style:normal;color:var(--gold)}
-nav a.l{color:var(--mut);text-decoration:none;margin-left:22px;font-size:15px}nav a.l:hover{color:var(--ink)}
-@media(max-width:560px){nav a.l:not(:last-child){display:none}}
-.hero{padding:56px 0 40px}
-h1{font-size:clamp(40px,7vw,76px);line-height:1;letter-spacing:-.035em;font-weight:800;margin:0 0 18px;max-width:14ch}
-.lead{color:var(--mut);font-size:19px;max-width:46ch;margin:0 0 34px}.lead code{font-family:var(--mono);color:var(--ink);font-size:.9em}
-.bar{display:flex;align-items:center;background:var(--ink);color:#0a1f18;border-radius:16px;padding:8px 22px;font:600 clamp(16px,3vw,24px) var(--mono);box-shadow:0 0 0 0 rgba(244,196,48,.35);transition:box-shadow .2s}
-.bar:focus-within{box-shadow:0 0 0 6px rgba(244,196,48,.35)}
-.bar select{appearance:none;-webkit-appearance:none;border:0;background:none;color:#4b6b5d;font:inherit;cursor:pointer;padding:8px 22px 8px 0;max-width:55%;text-overflow:ellipsis;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%234b6b5d' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right center}
-.bar select:focus-visible{outline:2px solid #0a1f18;outline-offset:2px;border-radius:6px}.bar input{flex:1;min-width:0;border:0;background:none;font:inherit;color:#0a1f18;padding:10px 4px;outline:none;text-align:right}
-.bar input::placeholder{color:#9bb3a8}
-.avail{min-height:28px;margin:12px 4px 0;font:14px var(--mono)}.ok{color:var(--ok)}.bad{color:var(--bad)}
-.claim{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:28px;margin-top:28px;display:none}
-.claim.show{display:block;animation:rise .25s ease-out}
-@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.claim.show{animation:none}html{scroll-behavior:auto}}
-.claim h2{margin:0 0 4px;font-size:22px}.claim p.s{margin:0 0 20px;color:var(--mut);font-size:15px}
-.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin-bottom:6px}
-.seg button{all:unset;cursor:pointer;padding:9px 16px;border-radius:9px;font-size:15px;color:var(--mut)}
-.seg button[aria-pressed=true]{background:var(--gold);color:#241b00;font-weight:600}
-.seg button:focus-visible{outline:2px solid var(--gold)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(700px 420px at 12% -5%,color-mix(in srgb,var(--acc2) 28%,transparent),transparent 65%),radial-gradient(640px 400px at 95% 8%,color-mix(in srgb,var(--gold) 18%,transparent),transparent 60%),linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 56px;opacity:.55;mask-image:linear-gradient(#000 40%,transparent 95%)}
+a{color:var(--gold)}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);background:color-mix(in srgb,var(--bg) 70%,transparent);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;justify-content:space-between;align-items:center;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:-.02em}.brand img{width:32px;height:32px;border-radius:9px}.brand i{font-style:normal;color:var(--gold)}
+nav .r{display:flex;align-items:center;gap:6px}nav a.l{color:var(--mut);text-decoration:none;font-size:15px;padding:8px 12px;border-radius:10px}nav a.l:hover{color:var(--ink);background:var(--panel)}
+nav a#authbtn{background:var(--gold);color:var(--bg);font-weight:700;margin-left:4px}nav a#authbtn:hover{filter:brightness(1.08);background:var(--gold);color:var(--bg)}
+[data-theme=light] nav a#authbtn{color:#fff}
+@media(max-width:700px){nav a.l:not(#authbtn){display:none}}
+.tgl{all:unset;cursor:pointer;font-size:18px;color:var(--mut);padding:8px 10px;border-radius:10px;margin-left:2px}.tgl:hover{color:var(--ink);background:var(--panel)}
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:44px;align-items:center;padding:72px 0 40px}@media(max-width:900px){.hero{grid-template-columns:1fr;padding-top:44px}}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 14px;font:13px var(--mono);color:var(--mut);margin-bottom:22px}.pill b{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 25%,transparent)}
+h1{font-size:clamp(42px,6.4vw,78px);line-height:.98;letter-spacing:-.04em;font-weight:700;margin:0 0 20px}h1 em{font-style:normal;background:linear-gradient(90deg,var(--gold),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--mut);font-size:19px;max-width:48ch;margin:0 0 30px}.lead code{font-family:var(--mono);color:var(--ink);font-size:.9em}
+.bar{display:flex;align-items:center;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:6px 10px 6px 26px;font:600 clamp(16px,2.6vw,21px) var(--mono);transition:box-shadow .2s,border-color .2s}
+.bar:focus-within{border-color:var(--gold);box-shadow:0 0 0 5px color-mix(in srgb,var(--gold) 22%,transparent)}
+.bar input{flex:1;min-width:0;border:0;background:none;font:inherit;color:var(--ink);padding:14px 4px;outline:none;text-align:right}.bar input::placeholder{color:var(--mut);opacity:.6}
+.bar select{appearance:none;-webkit-appearance:none;border:0;background:none;color:var(--gold);font:inherit;cursor:pointer;padding:12px 28px 12px 0;max-width:52%;text-overflow:ellipsis;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239a9ab5' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 8px center}
+.bar select option{background:var(--panel);color:var(--ink)}
+.avail{min-height:28px;margin:14px 8px 0;font:14px var(--mono)}.ok{color:var(--ok)}.bad{color:var(--bad)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mut);margin-right:8px;vertical-align:middle}.ok .dot{background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 22%,transparent)}.bad .dot{background:var(--bad)}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}.shake{animation:shake .25s}
 .hint{color:var(--mut);font-size:14px;margin:6px 0 14px}
 .presets{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
-.presets button{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:999px;padding:5px 13px;font-size:14px;color:var(--mut)}
-.presets button:hover,.presets button:focus-visible{border-color:var(--gold);color:var(--ink)}
+.presets button{all:unset;cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 14px;font-size:14px;color:var(--mut)}.presets button:hover,.presets button:focus-visible{border-color:var(--gold);color:var(--ink)}
+.term{background:var(--bg2);border:1px solid var(--line);border-radius:22px;box-shadow:0 40px 80px -40px rgba(0,0,0,.7);overflow:hidden}
+.term .tb{display:flex;gap:7px;padding:14px 16px;border-bottom:1px solid var(--line)}.term .tb i{width:11px;height:11px;border-radius:50%;background:var(--line)}.term .tb i:nth-child(1){background:#ff6b6b}.term .tb i:nth-child(2){background:#ffd166}.term .tb i:nth-child(3){background:#5af0a6}
+.term pre{margin:0;padding:20px 22px;font:13.5px/1.9 var(--mono);color:var(--mut);white-space:pre-wrap;word-break:break-all}.term pre b{color:var(--gold);font-weight:600}.term pre u{text-decoration:none;color:var(--acc2)}.term pre s{text-decoration:none;color:var(--ok)}
+.term .cur{display:inline-block;width:8px;height:15px;background:var(--gold);vertical-align:-2px;animation:bl 1s steps(1) infinite}@keyframes bl{50%{opacity:0}}
+.claim{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:30px;margin:10px 0 0;display:none;box-shadow:0 30px 70px -40px rgba(0,0,0,.6)}
+.claim.show{display:block;animation:rise .25s ease-out}@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+.claim h2{margin:0 0 4px;font-size:24px;letter-spacing:-.02em}.claim p.s{margin:0 0 20px;color:var(--mut);font-size:15px}
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px;margin-bottom:6px;flex-wrap:wrap}
+.seg button{all:unset;cursor:pointer;padding:9px 16px;border-radius:10px;font-size:14px;color:var(--mut)}.seg button[aria-pressed=true]{background:var(--gold);color:var(--bg);font-weight:700}[data-theme=light] .seg button[aria-pressed=true]{color:#fff}
+.pv{font:14px var(--mono);background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:12px 14px;margin:0 0 16px;overflow-x:auto;white-space:nowrap}.pv b{color:var(--gold)}.pv i{font-style:normal;color:var(--mut)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:680px){.grid{grid-template-columns:1fr}}
 label{display:block;font-size:14px;color:var(--mut);margin:0 0 6px}
-.f input{width:100%;padding:13px 14px;border-radius:11px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:15px var(--mono)}
-.f input::placeholder{color:#58786a}
-.go{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;margin-top:22px;padding:15px;border-radius:12px;background:var(--gold);color:#241b00;font-weight:800;font-size:17px}
-.go:hover{filter:brightness(1.07)}.go:disabled{opacity:.5;cursor:default}.go:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-#msg{margin-top:16px;font-size:15px}
-.done{background:var(--bg);border:1px solid var(--ok);border-radius:14px;padding:18px;margin-top:4px}
-.done h3{margin:0 0 6px;font-size:20px;color:var(--ok);word-break:break-all}
-.tok{display:flex;gap:10px;align-items:center;background:#06170f;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:12px 0}
-.tok code{flex:1;font:14px var(--mono);word-break:break-all}.tok button{all:unset;cursor:pointer;color:var(--gold);font-size:14px;font-weight:600}
-section{padding:56px 0;border-top:1px solid var(--line)}
-section h2{font-size:clamp(26px,4vw,38px);letter-spacing:-.025em;margin:0 0 28px;line-height:1.1}
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin:0;padding:0;list-style:none;counter-reset:s}
-@media(max-width:760px){.steps{grid-template-columns:1fr}}
-.steps li{counter-increment:s}.steps li::before{content:counter(s);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--gold);color:#241b00;font-weight:800;margin-bottom:12px}
-.steps b{display:block;font-size:19px;margin-bottom:4px}.steps span{color:var(--mut);font-size:15px}
-.rec{width:100%;border-collapse:collapse;font-size:15px}.rec th,.rec td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line)}
-.rec th{color:var(--mut);font-weight:400}.rec code{font:14px var(--mono);color:var(--gold);word-break:break-all}
-details{border-bottom:1px solid var(--line);padding:16px 0}summary{cursor:pointer;font-weight:600;font-size:18px}
-details p{color:var(--mut);margin:10px 0 0;max-width:62ch}
+.f input,.f select{width:100%;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:15px var(--mono)}.f input::placeholder{color:var(--mut);opacity:.6}
+.go{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;margin-top:22px;padding:16px;border-radius:14px;background:var(--gold);color:var(--bg);font-weight:700;font-size:17px}[data-theme=light] .go{color:#fff}
+.go:hover{filter:brightness(1.08)}.go:disabled{opacity:.5;cursor:default}.go:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#msg{margin-top:16px;font-size:15px}.done{background:var(--bg);border:1px solid var(--ok);border-radius:16px;padding:18px;margin-top:4px}.done h3{margin:0 0 6px;font-size:20px;color:var(--ok);word-break:break-all}
+.tok{display:flex;gap:10px;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:12px 0}.tok code{flex:1;font:14px var(--mono);word-break:break-all}.tok button{all:unset;cursor:pointer;color:var(--gold);font-size:14px;font-weight:700}
+section{padding:72px 0}section>h2,.sh{font-size:clamp(28px,4vw,44px);letter-spacing:-.03em;margin:0 0 10px;line-height:1.05}.sub{color:var(--mut);margin:0 0 34px;max-width:56ch}
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}.bento>div{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:24px;grid-column:span 2}.bento .w2{grid-column:span 3}@media(max-width:820px){.bento>div,.bento .w2{grid-column:span 6}}
+.bento b{display:block;font-size:19px;margin-bottom:6px}.bento span{color:var(--mut);font-size:15px}.bento .n{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--gold);color:var(--bg);font-weight:700;margin-bottom:14px}
+[data-theme=light] .bento .n{color:#fff}.bento .big{font:700 40px var(--sans);letter-spacing:-.03em;color:var(--gold);display:block;margin-bottom:4px}
+.rec{width:100%;border-collapse:collapse;font-size:15px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}.rec th,.rec td{text-align:left;padding:14px 16px;border-bottom:1px solid var(--line)}.rec tr:last-child td{border-bottom:0}
+.rec th{color:var(--mut);font-weight:500}.rec code{font:14px var(--mono);color:var(--gold);word-break:break-all}
+details{border-bottom:1px solid var(--line);padding:18px 0}summary{cursor:pointer;font-weight:600;font-size:18px}details p{color:var(--mut);margin:10px 0 0;max-width:64ch}
 .mng{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end}@media(max-width:760px){.mng{grid-template-columns:1fr}}
-.mng .go{margin:0;padding:13px 22px;background:transparent;border:1px solid var(--gold);color:var(--gold)}
-footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--mut);font-size:14px}
-
-body{background:radial-gradient(900px 500px at 85% -10%,rgba(244,196,48,.13),transparent 60%),radial-gradient(700px 500px at -10% 30%,rgba(111,227,165,.10),transparent 60%),var(--bg);background-attachment:fixed}
-[data-theme=light]{--bg:#f6f3e8;--panel:#fffdf6;--line:#d9d2b8;--ink:#10241c;--mut:#51675c;--gold:#b88700;--ok:#12804a;--bad:#c4372d}
-[data-theme=light] .bar{background:#fff;border:1px solid var(--line)}[data-theme=light] .go{color:#fff}[data-theme=light] .seg button[aria-pressed=true]{color:#fff}
-[data-theme=light] .tok{background:#f1ede0}[data-theme=light] .steps li::before{color:#fff}
-.claim{backdrop-filter:blur(6px);box-shadow:0 24px 60px -30px rgba(0,0,0,.6)}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mut);margin-right:8px;vertical-align:middle}.ok .dot{background:var(--ok);box-shadow:0 0 0 4px rgba(111,227,165,.18)}.bad .dot{background:var(--bad)}
-@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}.shake{animation:shake .25s}
-.pv{font:14px var(--mono);background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:12px 14px;margin:0 0 16px;overflow-x:auto;white-space:nowrap}
-.pv b{color:var(--gold)}.pv i{font-style:normal;color:var(--mut)}
-#toasts{position:fixed;right:18px;bottom:18px;display:grid;gap:8px;z-index:50}
-.toast{background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:rise .2s ease-out}
-.tgl{all:unset;cursor:pointer;margin-left:22px;font-size:17px;color:var(--mut)}.tgl:hover{color:var(--ink)}
-.mine{display:grid;gap:10px}.mn{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.mn code{font:14px var(--mono);word-break:break-all}.mn small{color:var(--mut);display:block;font-size:12px}
-.mn button{all:unset;cursor:pointer;color:var(--gold);font-weight:600;font-size:14px;margin-left:12px}.mn button.x{color:var(--bad)}
+.mng .go{margin:0;padding:14px 22px;background:transparent;border:1px solid var(--gold);color:var(--gold)}
+.mine{display:grid;gap:10px}.mn{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.mn code{font:14px var(--mono);word-break:break-all}.mn small{color:var(--mut);display:block;font-size:12px}.mn button{all:unset;cursor:pointer;color:var(--gold);font-weight:700;font-size:14px;margin-left:12px}.mn button.x{color:var(--bad)}
 .skel{display:inline-block;width:120px;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line),var(--panel),var(--line));background-size:200% 100%;animation:sh 1.2s linear infinite}@keyframes sh{to{background-position:-200% 0}}
+#toasts{position:fixed;right:18px;bottom:18px;display:grid;gap:8px;z-index:50}.toast{background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:rise .2s ease-out}
+footer{border-top:1px solid var(--line);padding:34px 0 56px;color:var(--mut);font-size:14px}footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+dialog::backdrop{background:rgba(5,5,12,.7);backdrop-filter:blur(4px)}
 </style></head><body>
-<div class="wrap">
-<nav><div class="brand"><img src="/static/logo.svg" alt=""><span>ntando<i>.</i></span></div><div><a class="l" href="#how">How it works</a><a class="l" href="#faq">FAQ</a><a class="l" href="#manage">Manage a name</a><a class="l" href="#" id="authbtn">Log in</a><button class="tgl" id="theme" aria-label="Toggle light and dark theme" title="Toggle theme">&#9680;</button></div></nav>
+<nav><div class="wrap"><div class="brand"><img src="/static/logo.svg" alt=""><span>ntando<i>.</i></span></div>
+<div class="r"><a class="l" href="#how">How it works</a><a class="l" href="#faq">FAQ</a><a class="l" href="#manage">Manage</a><a class="l" href="#" id="authbtn">Log in</a><button class="tgl" id="theme" aria-label="Toggle light and dark theme" title="Toggle theme">&#9680;</button></div></div></nav>
 
-<header class="hero">
-<h1>Your own address on the web.</h1>
-<p class="lead">Claim a free <code id="lead-base">name.ntando</code> or pick another ending, then point it at your site. No account, no card, live in minutes.</p>
+<main class="wrap">
+<header class="hero"><div>
+<div class="pill"><b></b><span>Free subdomains, live in minutes</span></div>
+<h1>Your project deserves a <em>real address.</em></h1>
+<p class="lead">Claim a free <code id="lead-base">name.ntando</code> with a pick of endings, point it at Render, Vercel, Netlify or your own server. No card. No catch.</p>
 <div class="bar"><input id="name" placeholder="yourname" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="30" aria-label="Subdomain name"><select id="sfx" aria-label="Choose an ending"><option value="">.ntando</option></select></div>
-<div class="hint" id="domrow" style="display:none;margin:12px 4px 0"><label for="dom" style="display:inline;margin-right:8px">Domain</label><select id="dom" aria-label="Choose a domain" style="padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:15px var(--mono)"></select></div>
+<div class="hint" id="domrow" style="display:none;margin:14px 8px 0"><label for="dom" style="display:inline;margin-right:8px">Domain</label><select id="dom" aria-label="Choose a domain" style="padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:14px var(--mono)"></select></div>
 <div class="avail" id="avail" role="status" aria-live="polite"></div>
 <div class="presets" id="sugg" style="margin-top:6px"></div>
-<p class="hint" id="stats" style="margin-top:14px"></p>
+<p class="hint" id="stats" style="margin-top:12px"></p>
+</div>
+<div class="term" aria-hidden="true"><div class="tb"><i></i><i></i><i></i></div><pre><b>$</b> ntando claim <u>myapp</u> --domain ntando.bot.cd
+<s>ok</s> name is free
+<b>$</b> ntando dns add CNAME
+<s>ok</s> myapp.ntando.bot.cd <u>-></u> my-site.onrender.com
+<b>$</b> ntando status myapp
+<s>live</s> resolving in under 5 minutes<span class="cur"></span></pre></div>
+</header>
 
 <form class="claim" id="claim" autocomplete="off">
 <h2>Set up <span id="host" style="font-family:var(--mono);color:var(--gold);word-break:break-all"></span></h2>
@@ -109,45 +109,46 @@ body{background:radial-gradient(900px 500px at 85% -10%,rgba(244,196,48,.13),tra
 <button class="go" id="go" type="submit">Claim this subdomain</button>
 <div id="msg" role="status" aria-live="polite"></div>
 </form>
-</header>
 
-<section id="how"><h2>Three steps, then you're live</h2>
-<ol class="steps">
-<li><b>Pick a name</b><span>3 to 30 letters, numbers or hyphens. The bar above tells you instantly if it's free.</span></li>
-<li><b>Point it at your site</b><span>Paste the address from Render, Vercel, Netlify or GitHub Pages. The DNS record is created for you.</span></li>
-<li><b>Add it to your host</b><span>In your host's dashboard, add the full name as a custom domain so it can issue the HTTPS certificate.</span></li></ol></section>
+<section id="how"><h2 class="sh">Three steps. That's it.</h2><p class="sub">From idea to a working address faster than your coffee cools.</p>
+<div class="bento">
+<div><div class="n">1</div><b>Pick a name</b><span>3 to 30 letters, numbers or hyphens. The bar above tells you instantly if it's free.</span></div>
+<div><div class="n">2</div><b>Point it at your site</b><span>Paste the address from your host. We create the DNS record for you.</span></div>
+<div><div class="n">3</div><b>Add it to your host</b><span>Add the full name as a custom domain so your host can issue HTTPS.</span></div>
+<div class="w2"><span class="big">2 domains</span><b>Pick where you live</b><span>Choose between ntando.opik.net and ntando.bot.cd, each with dozens of endings like .dev, .shop or .studio.</span></div>
+<div class="w2"><span class="big">A, AAAA, CNAME</span><b>Every record you need</b><span>IPv4, IPv6 or a hostname. Change the target any time, no new claim needed.</span></div>
+</div></section>
 
-<section><h2>Which record should I pick?</h2>
+<section><h2 class="sh">Which record should I pick?</h2><p class="sub" style="margin-bottom:22px">Most hosts want a CNAME. Your own server wants an A or AAAA record.</p>
 <table class="rec"><tr><th>Host</th><th>Type</th><th>Points to</th></tr>
 <tr><td>Render</td><td>CNAME</td><td><code>your-service.onrender.com</code></td></tr>
 <tr><td>Vercel</td><td>CNAME</td><td><code>cname.vercel-dns.com</code></td></tr>
 <tr><td>Netlify</td><td>CNAME</td><td><code>your-site.netlify.app</code></td></tr>
 <tr><td>GitHub Pages</td><td>CNAME</td><td><code>username.github.io</code></td></tr>
-<tr><td>Your own server</td><td>A</td><td>Its public IPv4 address</td></tr></table></section>
+<tr><td>Your own server</td><td>A / AAAA</td><td>Its public IPv4 or IPv6 address</td></tr></table></section>
 
-<section id="faq"><h2>Questions</h2>
-<details><summary>Is it really free?</summary><p>Yes. Each email can hold up to 3 names, across any of the endings.</p></details>
-<details><summary>What are the different endings?</summary><p>Pick the one that fits your project, like .mods, .studio, .shop, .games or .portfolio. They all work the same way. Your full address is shown before and after you claim it.</p></details>
-<details><summary>Why does my site show a certificate error?</summary><p>Your host must know about the name too. Add the full address, for example the full address shown when you claim it, as a custom domain in your host's settings. The certificate is issued within a few minutes.</p></details>
-<details><summary>How do I give a name back?</summary><p>Use the token shown right after you claim. Use it in the Manage form below to check status, change the target or release the name. Save it somewhere safe: it is the only way to release the name.</p></details>
-<details><summary>What gets a name removed?</summary><p>Phishing, malware, spam and impersonation are removed without notice.</p></details></section>
+<section id="mine" style="display:none;padding-top:0"><h2 class="sh">My names</h2><p class="hint">Your names live here. Log in to keep them on any device.</p><div class="mine" id="minelist"></div></section>
 
-<section id="mine" style="display:none"><h2>My names</h2><p class="hint">Saved in this browser only, so you do not lose your tokens. Clear it any time.</p><div class="mine" id="minelist"></div></section>
-
-<section id="manage"><h2>Manage your name</h2>
+<section id="manage"><h2 class="sh">Manage your name</h2><p class="sub" style="margin-bottom:22px">Check status, change the target or release a name. Logged in? No token needed.</p>
 <div class="mng">
-<div class="f"><label for="rn">Your address</label><input id="rn" placeholder="yourname.mods.ntando" autocapitalize="off"></div>
+<div class="f"><label for="rn">Your address</label><input id="rn" placeholder="yourname.mods.ntando.opik.net" autocapitalize="off"></div>
 <div class="f"><label for="rt">Manage token</label><input id="rt" placeholder="paste your token" autocomplete="off"></div>
 <button class="go" id="chk" type="button">Check status</button></div>
 <div class="mng" style="margin-top:12px">
-<div class="f"><label for="nt">New target (to change where it points)</label><input id="nt" placeholder="new-site.onrender.com or an IPv4" autocapitalize="off"></div>
-<div class="f"><label for="ntt">Record type</label><select id="ntt" style="width:100%;padding:13px 14px;border-radius:11px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:15px var(--mono)"><option>CNAME</option><option>A</option><option>AAAA</option></select></div>
+<div class="f"><label for="nt">New target</label><input id="nt" placeholder="new-site.onrender.com or an IP" autocapitalize="off"></div>
+<div class="f"><label for="ntt">Record type</label><select id="ntt"><option>CNAME</option><option>A</option><option>AAAA</option></select></div>
 <button class="go" id="upd" type="button">Update</button></div>
-<div style="margin-top:12px"><button class="go" id="rel" type="button" style="width:auto;display:inline-block;padding:11px 22px;border-color:var(--bad);color:var(--bad)">Release this name</button></div>
+<div style="margin-top:14px"><button class="go" id="rel" type="button" style="width:auto;display:inline-block;padding:12px 24px;background:transparent;border:1px solid var(--bad);color:var(--bad)">Release this name</button></div>
 <div id="rmsg" role="status" aria-live="polite" style="margin-top:14px"></div></section>
-</div>
-<footer><div class="wrap"><a href="#" id="rep" style="float:right">Report abuse</a>Part of the Ntando Mods family. Names that break the rules are removed without notice.</div></footer>
 
+<section id="faq" style="padding-top:0"><h2 class="sh" style="margin-bottom:18px">Questions</h2>
+<details><summary>Is it really free?</summary><p>Yes. Each email can hold up to 3 names, across any of the endings and domains.</p></details>
+<details><summary>What are the different endings?</summary><p>Pick the one that fits your project, like .mods, .studio, .shop, .games or .portfolio. They all work the same way. Your full address is shown before and after you claim it.</p></details>
+<details><summary>Why does my site show a certificate error?</summary><p>Your host must know about the name too. Add the full address as a custom domain in your host's settings. The certificate is issued within a few minutes.</p></details>
+<details><summary>How do I give a name back?</summary><p>Log in and release it from My names, or use the token shown when you claimed it in the Manage form above.</p></details>
+<details><summary>What gets a name removed?</summary><p>Phishing, malware, spam and impersonation are removed without notice.</p></details></section>
+</main>
+<footer><div class="wrap"><span>Part of the Ntando Mods family. Names that break the rules are removed without notice.</span><a href="#" id="rep">Report abuse</a></div></footer>
 <dialog id="dlg" style="background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:26px;max-width:380px;width:92%">
 <form id="authf" method="dialog" autocomplete="on"><h2 id="dt" style="margin:0 0 6px">Log in</h2><p class="hint" id="dh" style="margin-top:0">Welcome back.</p>
 <div class="f"><label for="ae">Email</label><input id="ae" type="email" autocomplete="email" required></div>
