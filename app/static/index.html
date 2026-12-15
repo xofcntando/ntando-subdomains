@@ -63,9 +63,26 @@ details p{color:var(--mut);margin:10px 0 0;max-width:62ch}
 .mng{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end}@media(max-width:760px){.mng{grid-template-columns:1fr}}
 .mng .go{margin:0;padding:13px 22px;background:transparent;border:1px solid var(--gold);color:var(--gold)}
 footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--mut);font-size:14px}
+
+body{background:radial-gradient(900px 500px at 85% -10%,rgba(244,196,48,.13),transparent 60%),radial-gradient(700px 500px at -10% 30%,rgba(111,227,165,.10),transparent 60%),var(--bg);background-attachment:fixed}
+[data-theme=light]{--bg:#f6f3e8;--panel:#fffdf6;--line:#d9d2b8;--ink:#10241c;--mut:#51675c;--gold:#b88700;--ok:#12804a;--bad:#c4372d}
+[data-theme=light] .bar{background:#fff;border:1px solid var(--line)}[data-theme=light] .go{color:#fff}[data-theme=light] .seg button[aria-pressed=true]{color:#fff}
+[data-theme=light] .tok{background:#f1ede0}[data-theme=light] .steps li::before{color:#fff}
+.claim{backdrop-filter:blur(6px);box-shadow:0 24px 60px -30px rgba(0,0,0,.6)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mut);margin-right:8px;vertical-align:middle}.ok .dot{background:var(--ok);box-shadow:0 0 0 4px rgba(111,227,165,.18)}.bad .dot{background:var(--bad)}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}.shake{animation:shake .25s}
+.pv{font:14px var(--mono);background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:12px 14px;margin:0 0 16px;overflow-x:auto;white-space:nowrap}
+.pv b{color:var(--gold)}.pv i{font-style:normal;color:var(--mut)}
+#toasts{position:fixed;right:18px;bottom:18px;display:grid;gap:8px;z-index:50}
+.toast{background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:rise .2s ease-out}
+.tgl{all:unset;cursor:pointer;margin-left:22px;font-size:17px;color:var(--mut)}.tgl:hover{color:var(--ink)}
+.mine{display:grid;gap:10px}.mn{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.mn code{font:14px var(--mono);word-break:break-all}.mn small{color:var(--mut);display:block;font-size:12px}
+.mn button{all:unset;cursor:pointer;color:var(--gold);font-weight:600;font-size:14px;margin-left:12px}.mn button.x{color:var(--bad)}
+.skel{display:inline-block;width:120px;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line),var(--panel),var(--line));background-size:200% 100%;animation:sh 1.2s linear infinite}@keyframes sh{to{background-position:-200% 0}}
 </style></head><body>
 <div class="wrap">
-<nav><div class="brand"><img src="/static/logo.svg" alt=""><span>ntando<i>.</i></span></div><div><a class="l" href="#how">How it works</a><a class="l" href="#faq">FAQ</a><a class="l" href="#manage">Manage a name</a></div></nav>
+<nav><div class="brand"><img src="/static/logo.svg" alt=""><span>ntando<i>.</i></span></div><div><a class="l" href="#how">How it works</a><a class="l" href="#faq">FAQ</a><a class="l" href="#manage">Manage a name</a><button class="tgl" id="theme" aria-label="Toggle light and dark theme" title="Toggle theme">&#9680;</button></div></nav>
 
 <header class="hero">
 <h1>Your own address on the web.</h1>
@@ -85,6 +102,7 @@ footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--mut);fon
 <button type="button" id="t-AAAA" aria-pressed="false">AAAA: IPv6</button></div>
 <p class="hint" id="thint"></p>
 <div class="presets" id="presets" aria-label="Quick fill"></div>
+<div class="pv" id="pv" aria-live="polite"></div>
 <div class="grid">
 <div class="f"><label for="target">Points to</label><input id="target" placeholder="my-site.onrender.com" autocapitalize="off" spellcheck="false"></div>
 <div class="f"><label for="email">Your email</label><input id="email" type="email" placeholder="you@example.com" autocomplete="email"></div></div>
@@ -114,6 +132,8 @@ footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--mut);fon
 <details><summary>How do I give a name back?</summary><p>Use the token shown right after you claim. Use it in the Manage form below to check status, change the target or release the name. Save it somewhere safe: it is the only way to release the name.</p></details>
 <details><summary>What gets a name removed?</summary><p>Phishing, malware, spam and impersonation are removed without notice.</p></details></section>
 
+<section id="mine" style="display:none"><h2>My names</h2><p class="hint">Saved in this browser only, so you do not lose your tokens. Clear it any time.</p><div class="mine" id="minelist"></div></section>
+
 <section id="manage"><h2>Manage your name</h2>
 <div class="mng">
 <div class="f"><label for="rn">Your address</label><input id="rn" placeholder="yourname.mods.ntando" autocapitalize="off"></div>
@@ -128,6 +148,7 @@ footer{border-top:1px solid var(--line);padding:30px 0 50px;color:var(--mut);fon
 </div>
 <footer><div class="wrap"><a href="#" id="rep" style="float:right">Report abuse</a>Part of the Ntando Mods family. Names that break the rules are removed without notice.</div></footer>
 
+<div id="toasts" aria-live="polite"></div>
 <script>
 const $=id=>document.getElementById(id);let base="ntando.opik.net",short="ntando",doms=[],type="CNAME",t,seq=0;
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -202,4 +223,29 @@ $("rep").onclick=async e=>{e.preventDefault();const n=prompt("Which address are 
  const c=prompt("Your email, so we can follow up (optional)")||"";
  try{const x=await fetch("/api/report",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:n,reason:r,contact:c})});
   const j=await x.json().catch(()=>({}));alert(x.ok?"Thanks. We will review it.":(typeof j.detail==="string"?j.detail:"Could not send the report."))}catch(_){alert("Network error. Try again.")}};
+
+/* ---- advanced UI ---- */
+const toast=m=>{const t=document.createElement("div");t.className="toast";t.textContent=m;$("toasts").appendChild(t);setTimeout(()=>t.remove(),2600)};
+const th=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");document.documentElement.dataset.theme=th;
+$("theme").onclick=()=>{const n=document.documentElement.dataset.theme==="light"?"dark":"light";document.documentElement.dataset.theme=n;localStorage.setItem("theme",n)};
+function pv(){const h=$("host").textContent||"yourname";const tg=$("target").value.trim()||(type==="CNAME"?"my-site.onrender.com":type==="A"?"203.0.113.10":"2001:db8::1");
+ $("pv").innerHTML=`<i>DNS record</i> &nbsp; <b>${esc(h)}</b> &nbsp;<i>${esc(type)}</i>&nbsp; ${esc(tg)}`}
+["target","name"].forEach(i=>$(i).addEventListener("input",pv));["CNAME","A","AAAA"].forEach(k=>$("t-"+k).addEventListener("click",pv));
+new MutationObserver(pv).observe($("host"),{childList:true});pv();
+new MutationObserver(()=>{const a=$("avail");if(a.textContent&&!a.querySelector(".dot")){const d=document.createElement("span");d.className="dot";a.prepend(d);if(a.classList.contains("bad")){a.classList.remove("shake");void a.offsetWidth;a.classList.add("shake")}}}).observe($("avail"),{childList:true});
+const KEY="ntando_mine";const getM=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"[]")}catch(_){return[]}};
+function drawM(){const l=getM();$("mine").style.display=l.length?"block":"none";
+ $("minelist").innerHTML=l.map((x,i)=>`<div class="mn"><div><code>${esc(x.host)}</code><small>${esc(x.type)} &rarr; ${esc(x.target)}</small></div><div><button data-a="copy" data-i="${i}">Copy token</button><button data-a="manage" data-i="${i}">Manage</button><button class="x" data-a="del" data-i="${i}">Forget</button></div></div>`).join("")}
+$("minelist").addEventListener("click",e=>{const a=e.target.dataset.a;if(!a)return;const l=getM(),x=l[+e.target.dataset.i];if(!x)return;
+ if(a==="copy"){navigator.clipboard.writeText(x.token).then(()=>toast("Token copied"),()=>toast("Copy failed"))}
+ if(a==="manage"){$("rn").value=x.host;$("rt").value=x.token;$("manage").scrollIntoView({behavior:"smooth"});toast("Loaded into the manage form")}
+ if(a==="del"){l.splice(+e.target.dataset.i,1);localStorage.setItem(KEY,JSON.stringify(l));drawM()}});
+drawM();
+const _f=window.fetch;window.fetch=async function(u,o){const r=await _f.apply(this,arguments);
+ try{if(String(u)==="/api/claim"&&o&&o.method==="POST"&&r.status===201){const j=await r.clone().json();const l=getM();l.unshift({host:j.hostname,token:j.manage_token,type:j.type,target:j.target});localStorage.setItem(KEY,JSON.stringify(l.slice(0,50)));drawM();toast("Claimed "+j.hostname)}}catch(_){}
+ return r};
+document.addEventListener("click",e=>{if(e.target.id==="cp")toast("Token copied")});
+document.addEventListener("keydown",e=>{if(e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$("name").focus()}});
+const sEl=$("stats");sEl.innerHTML='<span class="skel"></span>';
+new MutationObserver(()=>{const m=sEl.textContent.match(/^(\d+)/);if(!m||sEl.dataset.d)return;sEl.dataset.d=1;const n=+m[1],rest=sEl.textContent.slice(m[1].length);let c=0;const st=Math.max(1,Math.ceil(n/30));const iv=setInterval(()=>{c=Math.min(n,c+st);sEl.textContent=c+rest;if(c>=n)clearInterval(iv)},25)}).observe(sEl,{childList:true});
 </script></body></html>
