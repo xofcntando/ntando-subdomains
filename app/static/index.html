@@ -82,7 +82,7 @@ body{background:radial-gradient(900px 500px at 85% -10%,rgba(244,196,48,.13),tra
 .skel{display:inline-block;width:120px;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line),var(--panel),var(--line));background-size:200% 100%;animation:sh 1.2s linear infinite}@keyframes sh{to{background-position:-200% 0}}
 </style></head><body>
 <div class="wrap">
-<nav><div class="brand"><img src="/static/logo.svg" alt=""><span>ntando<i>.</i></span></div><div><a class="l" href="#how">How it works</a><a class="l" href="#faq">FAQ</a><a class="l" href="#manage">Manage a name</a><button class="tgl" id="theme" aria-label="Toggle light and dark theme" title="Toggle theme">&#9680;</button></div></nav>
+<nav><div class="brand"><img src="/static/logo.svg" alt=""><span>ntando<i>.</i></span></div><div><a class="l" href="#how">How it works</a><a class="l" href="#faq">FAQ</a><a class="l" href="#manage">Manage a name</a><a class="l" href="#" id="authbtn">Log in</a><button class="tgl" id="theme" aria-label="Toggle light and dark theme" title="Toggle theme">&#9680;</button></div></nav>
 
 <header class="hero">
 <h1>Your own address on the web.</h1>
@@ -148,6 +148,13 @@ body{background:radial-gradient(900px 500px at 85% -10%,rgba(244,196,48,.13),tra
 </div>
 <footer><div class="wrap"><a href="#" id="rep" style="float:right">Report abuse</a>Part of the Ntando Mods family. Names that break the rules are removed without notice.</div></footer>
 
+<dialog id="dlg" style="background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:26px;max-width:380px;width:92%">
+<form id="authf" method="dialog" autocomplete="on"><h2 id="dt" style="margin:0 0 6px">Log in</h2><p class="hint" id="dh" style="margin-top:0">Welcome back.</p>
+<div class="f"><label for="ae">Email</label><input id="ae" type="email" autocomplete="email" required></div>
+<div class="f" style="margin-top:12px"><label for="ap">Password</label><input id="ap" type="password" autocomplete="current-password" minlength="8" required></div>
+<div id="am" class="bad" style="min-height:22px;margin-top:10px;font-size:14px"></div>
+<button class="go" id="asub" type="submit" style="margin-top:6px">Log in</button>
+<p class="hint" style="text-align:center;margin:14px 0 0"><a href="#" id="aswap">New here? Create an account</a> &nbsp;&middot;&nbsp; <a href="#" id="aclose">Close</a></p></form></dialog>
 <div id="toasts" aria-live="polite"></div>
 <script>
 const $=id=>document.getElementById(id);let base="ntando.opik.net",short="ntando",doms=[],type="CNAME",t,seq=0;
@@ -212,10 +219,10 @@ async function call(url,opt,okMsg){const m=$("rmsg");
 $("chk").onclick=()=>{const n=mine();if(!n){$("rmsg").className="bad";$("rmsg").textContent="Enter your address.";return}
  call("/api/status?name="+encodeURIComponent(n),{},j=>j.live?`${j.hostname} is live and points to ${j.records.join(", ")}.`:`${j.hostname} is not resolving yet. New records can take a few minutes.`)};
 $("upd").onclick=()=>{const n=mine(),k=$("rt").value.trim(),v=$("nt").value.trim();
- if(!n||!k||!v){$("rmsg").className="bad";$("rmsg").textContent="Enter the address, token and new target.";return}
+ if(!n||(!k&&!(me&&me.email))||!v){$("rmsg").className="bad";$("rmsg").textContent="Enter the address, token and new target.";return}
  call("/api/claim/"+encodeURIComponent(n),{method:"PUT",headers:{"content-type":"application/json","X-Manage-Token":k},body:JSON.stringify({type:$("ntt").value,target:v})},j=>`${j.hostname} now points to ${j.target}.`)};
 $("rel").onclick=()=>{const n=mine(),k=$("rt").value.trim();
- if(!n||!k){$("rmsg").className="bad";$("rmsg").textContent="Enter the address and its token.";return}
+ if(!n||(!k&&!(me&&me.email))){$("rmsg").className="bad";$("rmsg").textContent="Enter the address and its token.";return}
  if(!confirm("Release "+hostOf(n)+"? This cannot be undone."))return;
  call("/api/claim/"+encodeURIComponent(n),{method:"DELETE",headers:{"X-Manage-Token":k}},()=>hostOf(n)+" has been released.")};
 $("rep").onclick=async e=>{e.preventDefault();const n=prompt("Which address are you reporting? (for example badsite.dev.ntando)");if(!n)return;
@@ -248,4 +255,29 @@ document.addEventListener("click",e=>{if(e.target.id==="cp")toast("Token copied"
 document.addEventListener("keydown",e=>{if(e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$("name").focus()}});
 const sEl=$("stats");sEl.innerHTML='<span class="skel"></span>';
 new MutationObserver(()=>{const m=sEl.textContent.match(/^(\d+)/);if(!m||sEl.dataset.d)return;sEl.dataset.d=1;const n=+m[1],rest=sEl.textContent.slice(m[1].length);let c=0;const st=Math.max(1,Math.ceil(n/30));const iv=setInterval(()=>{c=Math.min(n,c+st);sEl.textContent=c+rest;if(c>=n)clearInterval(iv)},25)}).observe(sEl,{childList:true});
+
+/* ---- accounts ---- */
+let me=null,signup=false;
+const authBtn=$("authbtn"),dlg=$("dlg");
+function setMode(su){signup=su;$("dt").textContent=su?"Create your account":"Log in";$("dh").textContent=su?"Free. Manage all your names in one place.":"Welcome back.";$("asub").textContent=su?"Sign up":"Log in";$("aswap").textContent=su?"Have an account? Log in":"New here? Create an account";$("ap").autocomplete=su?"new-password":"current-password";$("am").textContent=""}
+async function refreshMe(){try{me=await(await fetch("/api/me")).json()}catch(_){me={email:null,names:[]}}
+ authBtn.textContent=me.email?"Log out ("+me.email.split("@")[0]+")":"Log in";
+ if(me.email){$("email").value=me.email;$("email").readOnly=true}else{$("email").readOnly=false}
+ drawAcct()}
+function drawAcct(){if(!me||!me.email)return drawM();$("mine").style.display="block";
+ $("minelist").innerHTML=(me.names.map((x,i)=>`<div class="mn"><div><code>${esc(x.hostname)}</code><small>${esc(x.type)} &rarr; ${esc(x.target)}</small></div><div><button data-a="amanage" data-i="${i}">Manage</button></div></div>`).join("")||'<p class="hint">No names yet. Claim one above, or link an older name below.</p>')
+ +`<div class="mn"><div class="f" style="flex:1;min-width:200px"><label for="ln">Link an older name (address + token)</label><input id="ln" placeholder="yourname.ntando.opik.net" style="width:100%;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:14px var(--mono)"><input id="lt" placeholder="token" style="width:100%;margin-top:6px;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:14px var(--mono)"></div><button data-a="link">Link</button></div>`}
+authBtn.onclick=async e=>{e.preventDefault();if(me&&me.email){await fetch("/api/logout",{method:"POST"});toast("Logged out");return refreshMe()}setMode(false);dlg.showModal()};
+$("aswap").onclick=e=>{e.preventDefault();setMode(!signup)};$("aclose").onclick=e=>{e.preventDefault();dlg.close()};
+$("authf").addEventListener("submit",async e=>{e.preventDefault();const b=$("asub");b.disabled=true;$("am").textContent="";
+ try{const r=await fetch(signup?"/api/signup":"/api/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:$("ae").value.trim(),password:$("ap").value})});
+  let j={};try{j=await r.json()}catch(_){}
+  if(!r.ok){$("am").textContent=typeof j.detail==="string"?j.detail:"Check your input.";return}
+  dlg.close();$("ap").value="";toast(signup?"Account created":"Logged in");await refreshMe()}
+ catch(_){$("am").textContent="Network error. Try again."}finally{b.disabled=false}});
+$("minelist").addEventListener("click",async e=>{const a=e.target.dataset.a;if(!me||!me.email)return;
+ if(a==="amanage"){const x=me.names[+e.target.dataset.i];$("rn").value=x.hostname;$("rt").value="";$("manage").scrollIntoView({behavior:"smooth"});toast("Logged in: no token needed")}
+ if(a==="link"){const r=await fetch("/api/me/link",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:$("ln").value.trim(),token:$("lt").value.trim()})});const j=await r.json().catch(()=>({}));
+  toast(r.ok?"Linked "+j.linked:(typeof j.detail==="string"?j.detail:"Could not link"));if(r.ok)refreshMe()}},true);
+refreshMe();
 </script></body></html>

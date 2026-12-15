@@ -105,7 +105,36 @@ class SqliteStore:
             email TEXT NOT NULL, ip TEXT NOT NULL, created INTEGER NOT NULL,
             status TEXT NOT NULL DEFAULT 'active', cf_id TEXT, manage_token TEXT NOT NULL)"""
         )
+        self.c.execute("CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY, pw TEXT NOT NULL, created INTEGER NOT NULL)")
+        self.c.execute("CREATE TABLE IF NOT EXISTS links(name TEXT PRIMARY KEY, email TEXT NOT NULL)")
         self.kind = "sqlite"
+
+    def user_get(self, email):
+        r = self.c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+        return dict(r) if r else None
+
+    def user_add(self, email, pw):
+        try:
+            with self.c:
+                self.c.execute("INSERT INTO users(email,pw,created) VALUES(?,?,?)", (email, pw, int(time.time())))
+        except sqlite3.IntegrityError:
+            return False
+        return True
+
+    def link_set(self, name, email):
+        with self.c:
+            self.c.execute("INSERT OR REPLACE INTO links(name,email) VALUES(?,?)", (name, email))
+
+    def link_owner(self, name):
+        r = self.c.execute("SELECT email FROM links WHERE name=?", (name,)).fetchone()
+        return r[0] if r else None
+
+    def links_for(self, email):
+        return [r[0] for r in self.c.execute("SELECT name FROM links WHERE email=?", (email,))]
+
+    def link_del(self, name):
+        with self.c:
+            self.c.execute("DELETE FROM links WHERE name=?", (name,))
 
     def get(self, name):
         r = self.c.execute("SELECT * FROM claims WHERE name=?", (name,)).fetchone()
@@ -150,6 +179,35 @@ class MongoStore:
         self.col.create_index("ip")
         self.col.create_index("email")
         self.kind = "mongodb"
+        db_ = self.col.database
+        self.users, self.links = db_["users"], db_["links"]
+        self.users.create_index("email", unique=True)
+        self.links.create_index("name", unique=True)
+        self.links.create_index("email")
+
+    def user_get(self, email):
+        return self.users.find_one({"email": email}, {"_id": 0})
+
+    def user_add(self, email, pw):
+        from pymongo.errors import DuplicateKeyError
+        try:
+            self.users.insert_one({"email": email, "pw": pw, "created": int(time.time())})
+        except DuplicateKeyError:
+            return False
+        return True
+
+    def link_set(self, name, email):
+        self.links.update_one({"name": name}, {"$set": {"email": email}}, upsert=True)
+
+    def link_owner(self, name):
+        r = self.links.find_one({"name": name})
+        return r["email"] if r else None
+
+    def links_for(self, email):
+        return [r["name"] for r in self.links.find({"email": email})]
+
+    def link_del(self, name):
+        self.links.delete_one({"name": name})
 
     def get(self, name):
         return self.col.find_one({"name": name}, {"_id": 0})
@@ -189,6 +247,139 @@ def db():
     if _store is None:
         _store = MongoStore(MONGODB_URI) if MONGODB_URI else SqliteStore()
     return _store
+
+
+import base64, hashlib, hmac, json as _json
+
+SECRET = (os.getenv("SECRET_KEY") or ADMIN_KEY or secrets.token_hex(32)).encode()
+SESSION_DAYS = 30
+_ATTEMPTS: dict = {}
+
+
+def hash_pw(pw: str) -> str:
+    salt = os.urandom(16)
+    return salt.hex() + "$" + hashlib.scrypt(pw.encode(), salt=salt, n=2**14, r=8, p=1, dklen=32).hex()
+
+
+def check_pw(pw: str, stored: str) -> bool:
+    try:
+        salt, h = stored.split("$")
+        calc = hashlib.scrypt(pw.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1, dklen=32).hex()
+        return hmac.compare_digest(calc, h)
+    except Exception:
+        return False
+
+
+def make_session(email: str) -> str:
+    payload = base64.urlsafe_b64encode(_json.dumps({"e": email, "x": int(time.time()) + SESSION_DAYS * 86400}).encode()).decode()
+    return payload + "." + hmac.new(SECRET, payload.encode(), hashlib.sha256).hexdigest()
+
+
+def current_user(req: Request) -> str | None:
+    tok = req.cookies.get("session", "")
+    try:
+        payload, sig = tok.rsplit(".", 1)
+        if not hmac.compare_digest(sig, hmac.new(SECRET, payload.encode(), hashlib.sha256).hexdigest()):
+            return None
+        d = _json.loads(base64.urlsafe_b64decode(payload))
+        return d["e"] if d["x"] > time.time() else None
+    except Exception:
+        return None
+
+
+def throttle(kind: str, ip: str, limit: int, window: int):
+    now = time.time()
+    k = (kind, ip)
+    _ATTEMPTS[k] = [t for t in _ATTEMPTS.get(k, []) if t > now - window]
+    if len(_ATTEMPTS[k]) >= limit:
+        raise HTTPException(429, "Too many attempts. Try again later.")
+    _ATTEMPTS[k].append(now)
+
+
+def set_session(resp: JSONResponse, req: Request, email: str):
+    https = req.headers.get("x-forwarded-proto", req.url.scheme) == "https"
+    resp.set_cookie("session", make_session(email), max_age=SESSION_DAYS * 86400, httponly=True, secure=https, samesite="lax", path="/")
+
+
+class Auth(BaseModel):
+    email: EmailStr
+    password: str
+
+    @field_validator("password")
+    @classmethod
+    def v_pw(cls, v):
+        if len(v) < 8:
+            raise ValueError("password must be at least 8 characters")
+        if len(v) > 128:
+            raise ValueError("password is too long")
+        return v
+
+
+@app.post("/api/signup", status_code=201)
+def signup(body: Auth, req: Request):
+    throttle("signup", client_ip(req), 5, 3600)
+    email = body.email.lower()
+    if not db().user_add(email, hash_pw(body.password)):
+        raise HTTPException(409, "An account with this email already exists. Log in instead.")
+    resp = JSONResponse({"email": email})
+    set_session(resp, req, email)
+    return resp
+
+
+@app.post("/api/login")
+def login(body: Auth, req: Request):
+    throttle("login", client_ip(req), 10, 600)
+    email = body.email.lower()
+    u = db().user_get(email)
+    if not u or not check_pw(body.password, u["pw"]):
+        raise HTTPException(401, "Wrong email or password.")
+    resp = JSONResponse({"email": email})
+    set_session(resp, req, email)
+    return resp
+
+
+@app.post("/api/logout")
+def logout():
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie("session", path="/")
+    return resp
+
+
+@app.get("/api/me")
+def me(req: Request):
+    email = current_user(req)
+    if not email or not db().user_get(email):
+        return {"email": None, "names": []}
+    names = []
+    for n in db().links_for(email):
+        r = db().get(n)
+        if r:
+            names.append({"name": n, "hostname": host_of(n), "type": r["type"], "target": r["target"]})
+    return {"email": email, "names": names}
+
+
+class Link(BaseModel):
+    name: str
+    token: str
+
+
+@app.post("/api/me/link")
+def link_name(body: Link, req: Request):
+    email = current_user(req)
+    if not email:
+        raise HTTPException(401, "Log in first.")
+    name = norm(body.name)
+    row = db().get(name)
+    if not row or not secrets.compare_digest(row["manage_token"], body.token.strip()):
+        raise HTTPException(404, "Not found or wrong token.")
+    db().link_set(name, email)
+    return {"linked": host_of(name)}
+
+
+def can_manage(row, name, token, user):
+    if token and secrets.compare_digest(row["manage_token"], token):
+        return True
+    return bool(user and db().link_owner(name) == user)
 
 
 class Claim(BaseModel):
@@ -558,10 +749,10 @@ class Update(BaseModel):
 
 
 @app.put("/api/claim/{name}")
-async def update_claim(name: str, body: Update, x_manage_token: str = Header(...)):
+async def update_claim(name: str, body: Update, req: Request, x_manage_token: str | None = Header(None)):
     name = norm(name)
     row = db().get(name)
-    if not row or not secrets.compare_digest(row["manage_token"], x_manage_token):
+    if not row or not can_manage(row, name, x_manage_token, current_user(req)):
         raise HTTPException(404, "Not found or wrong token.")
     err = check_target(body.type, body.target)
     if err:
@@ -596,6 +787,9 @@ async def claim(body: Claim, req: Request):
     key = make_key(label, body.suffix, body.domain)
     ip = client_ip(req)
     now = int(time.time())
+    user = current_user(req)
+    if user and db().user_get(user):
+        body.email = user
     st = db()
     if st.get(key):
         raise HTTPException(409, "Already taken.")
@@ -615,6 +809,8 @@ async def claim(body: Claim, req: Request):
     if not ok:
         await cf_delete(cf_id)
         raise HTTPException(409, "Already taken.")
+    if user and db().user_get(user):
+        db().link_set(key, user)
     return {
         "hostname": host_of(key), "type": body.type, "target": body.target,
         "dns_created": bool(cf_id),
@@ -625,13 +821,14 @@ async def claim(body: Claim, req: Request):
 
 
 @app.delete("/api/claim/{name}")
-async def release(name: str, x_manage_token: str = Header(...)):
+async def release(name: str, req: Request, x_manage_token: str | None = Header(None)):
     name = norm(name)
     row = db().get(name)
-    if not row or not secrets.compare_digest(row["manage_token"], x_manage_token):
+    if not row or not can_manage(row, name, x_manage_token, current_user(req)):
         raise HTTPException(404, "Not found or wrong token.")
     await cf_delete(row.get("cf_id"))
     db().delete(name)
+    db().link_del(name)
     return {"released": name}
 
 
@@ -650,6 +847,7 @@ async def admin_delete(name: str, x_admin_key: str | None = Header(None)):
         raise HTTPException(404, "Not found.")
     await cf_delete(row.get("cf_id"))
     db().delete(name)
+    db().link_del(name)
     return {"removed": name}
 
 
