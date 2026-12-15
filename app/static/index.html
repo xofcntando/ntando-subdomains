@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ntando - free subdomains for your projects</title>
+<meta property="og:title" content="Ntando - free subdomains for your projects"><meta property="og:description" content="Claim a free subdomain and point it at your site. No card, live in minutes."><meta property="og:type" content="website"><meta name="twitter:card" content="summary">
 <meta name="description" content="Claim a free subdomain on ntando.opik.net or ntando.bot.cd and point it at your site. No card, DNS goes live in minutes.">
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -83,6 +84,7 @@ dialog::backdrop{background:rgba(5,5,12,.7);backdrop-filter:blur(4px)}
 <div class="hint" id="domrow" style="display:none;margin:14px 8px 0"><label for="dom" style="display:inline;margin-right:8px">Domain</label><select id="dom" aria-label="Choose a domain" style="padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:14px var(--mono)"></select></div>
 <div class="avail" id="avail" role="status" aria-live="polite"></div>
 <div class="presets" id="sugg" style="margin-top:6px"></div>
+<div class="presets"><button type="button" id="rnd">&#10024; Surprise me with a free name</button></div>
 <p class="hint" id="stats" style="margin-top:12px"></p>
 </div>
 <div class="term" aria-hidden="true"><div class="tb"><i></i><i></i><i></i></div><pre><b>$</b> ntando claim <u>myapp</u> --domain ntando.bot.cd
@@ -138,7 +140,15 @@ dialog::backdrop{background:rgba(5,5,12,.7);backdrop-filter:blur(4px)}
 <tr><td>GitHub Pages</td><td>CNAME</td><td><code>username.github.io</code></td></tr>
 <tr><td>Your own server</td><td>A / AAAA</td><td>Its public IPv4 or IPv6 address</td></tr></table></section>
 
-<section id="mine" style="display:none;padding-top:0"><h2 class="sh">My names</h2><p class="hint">Your names live here. Log in to keep them on any device.</p><div class="mine" id="minelist"></div></section>
+<section id="guides"><h2 class="sh">Setup guides</h2><p class="sub" style="margin-bottom:22px">After you claim, add the full address in your host. Pick yours.</p>
+<details open><summary>Render</summary><p>Choose <b>CNAME</b> and point to <code>your-service.onrender.com</code>. In Render, open your service, then Settings, then Custom Domains, and add your full Ntando address. HTTPS is issued automatically.</p></details>
+<details><summary>Vercel</summary><p>Choose <b>CNAME</b> and point to <code>cname.vercel-dns.com</code>. In Vercel, open your project, then Settings, then Domains, and add your full address.</p></details>
+<details><summary>Netlify</summary><p>Choose <b>CNAME</b> and point to <code>your-site.netlify.app</code>. In Netlify, open Domain management and add your full address as a custom domain.</p></details>
+<details><summary>GitHub Pages</summary><p>Choose <b>CNAME</b> and point to <code>username.github.io</code>. In your repository, open Settings, then Pages, and enter your full address under Custom domain.</p></details>
+<details><summary>My own server</summary><p>Choose <b>A</b> with your server's public IPv4 address, or <b>AAAA</b> for IPv6. Configure your web server (Nginx, Caddy) to answer for your full address, then use a free certificate from Let's Encrypt.</p></details></section>
+
+<section id="mine" style="display:none;padding-top:0"><h2 class="sh">My names</h2><p class="hint">Your names live here. Log in to keep them on any device.</p><div class="mine" id="minelist"></div>
+<div id="acctset" style="display:none;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="presets" style="all:unset;cursor:pointer;border:1px solid var(--line);border-radius:999px;padding:7px 16px;font-size:14px;color:var(--mut)" id="chpw">Change password</button><button style="all:unset;cursor:pointer;border:1px solid var(--bad);border-radius:999px;padding:7px 16px;font-size:14px;color:var(--bad)" id="delacc">Delete account</button></div></section>
 
 <section id="manage"><h2 class="sh">Manage your name</h2><p class="sub" style="margin-bottom:22px">Check status, change the target or release a name. Logged in? No token needed.</p>
 <div class="mng">
@@ -291,5 +301,16 @@ $("minelist").addEventListener("click",async e=>{const a=e.target.dataset.a;if(!
  if(a==="amanage"){const x=me.names[+e.target.dataset.i];$("rn").value=x.hostname;$("rt").value="";$("manage").scrollIntoView({behavior:"smooth"});toast("Logged in: no token needed")}
  if(a==="link"){const r=await fetch("/api/me/link",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:$("ln").value.trim(),token:$("lt").value.trim()})});const j=await r.json().catch(()=>({}));
   toast(r.ok?"Linked "+j.linked:(typeof j.detail==="string"?j.detail:"Could not link"));if(r.ok)refreshMe()}},true);
+refreshMe();
+
+/* ---- extras ---- */
+$("rnd").onclick=async()=>{try{const r=await(await fetch("/api/random?suffix="+encodeURIComponent($("sfx").value)+"&domain="+encodeURIComponent($("dom").value))).json();
+ $("sugg").innerHTML=(r.names||[]).map(x=>`<button type="button" data-n="${esc(x)}">${esc(x)}</button>`).join("");$("avail").className="avail";$("avail").textContent=r.names&&r.names.length?"Free right now. Tap one to use it:":"Could not find names. Try again."}catch(_){toast("Could not load ideas")}};
+const _rm=refreshMe;refreshMe=async function(){await _rm();$("acctset").style.display=me&&me.email?"flex":"none"};
+$("chpw").onclick=async()=>{const c=prompt("Current password");if(!c)return;const n=prompt("New password (8+ characters)");if(!n)return;
+ const r=await fetch("/api/me/password",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({current:c,new:n})});const j=await r.json().catch(()=>({}));toast(r.ok?"Password changed":(typeof j.detail==="string"?j.detail:"Could not change password"))};
+$("delacc").onclick=async()=>{if(!confirm("Delete your account? Your names stay online and keep working with their tokens."))return;const p=prompt("Enter your password to confirm");if(!p)return;
+ const r=await fetch("/api/me/delete",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password:p})});const j=await r.json().catch(()=>({}));
+ if(r.ok){toast("Account deleted");refreshMe()}else toast(typeof j.detail==="string"?j.detail:"Could not delete")};
 refreshMe();
 </script></body></html>

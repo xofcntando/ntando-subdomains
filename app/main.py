@@ -136,6 +136,15 @@ class SqliteStore:
         with self.c:
             self.c.execute("DELETE FROM links WHERE name=?", (name,))
 
+    def user_set_pw(self, email, pw):
+        with self.c:
+            self.c.execute("UPDATE users SET pw=? WHERE email=?", (pw, email))
+
+    def user_del(self, email):
+        with self.c:
+            self.c.execute("DELETE FROM users WHERE email=?", (email,))
+            self.c.execute("DELETE FROM links WHERE email=?", (email,))
+
     def get(self, name):
         r = self.c.execute("SELECT * FROM claims WHERE name=?", (name,)).fetchone()
         return dict(r) if r else None
@@ -208,6 +217,13 @@ class MongoStore:
 
     def link_del(self, name):
         self.links.delete_one({"name": name})
+
+    def user_set_pw(self, email, pw):
+        self.users.update_one({"email": email}, {"$set": {"pw": pw}})
+
+    def user_del(self, email):
+        self.users.delete_one({"email": email})
+        self.links.delete_many({"email": email})
 
     def get(self, name):
         return self.col.find_one({"name": name}, {"_id": 0})
@@ -395,6 +411,81 @@ def me(req: Request):
         if r:
             names.append({"name": n, "hostname": host_of(n), "type": r["type"], "target": r["target"]})
     return {"email": email, "names": names}
+
+
+class PwChange(BaseModel):
+    current: str
+    new: str
+
+    @field_validator("new")
+    @classmethod
+    def v_new(cls, v):
+        if not 8 <= len(v) <= 128:
+            raise ValueError("password must be 8 to 128 characters")
+        return v
+
+
+@app.post("/api/me/password")
+def change_password(body: PwChange, req: Request):
+    email = current_user(req)
+    u = db().user_get(email) if email else None
+    if not u:
+        raise HTTPException(401, "Log in first.")
+    throttle("pwchange", client_ip(req), 10, 900)
+    if not check_pw(body.current, u["pw"]):
+        raise HTTPException(401, "Current password is wrong.")
+    db().user_set_pw(email, hash_pw(body.new))
+    return {"ok": True}
+
+
+class PwOnly(BaseModel):
+    password: str
+
+
+@app.post("/api/me/delete")
+def delete_account(body: PwOnly, req: Request):
+    email = current_user(req)
+    u = db().user_get(email) if email else None
+    if not u:
+        raise HTTPException(401, "Log in first.")
+    throttle("accdel", client_ip(req), 10, 900)
+    if not check_pw(body.password, u["pw"]):
+        raise HTTPException(401, "Password is wrong.")
+    db().user_del(email)
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie("session", path="/")
+    return resp
+
+
+_WORDS_A = ["swift", "bright", "cosmic", "pixel", "turbo", "lunar", "neon", "rapid", "cool", "mighty", "lucky", "sunny", "crisp", "bold", "nimble", "zesty"]
+_WORDS_B = ["fox", "panda", "rocket", "forge", "wave", "spark", "orbit", "bytes", "crew", "labs", "nest", "pulse", "craft", "lion", "comet", "hub"]
+
+
+@app.get("/api/random")
+def random_names(suffix: str = "", domain: str = ""):
+    import random
+    suffix = suffix.strip().strip(".").lower()
+    domain = domain.strip().strip(".").lower()
+    if (suffix and suffix not in SUFFIXES) or (domain and domain not in DOMAINS):
+        return {"names": []}
+    if domain == BASE_DOMAIN:
+        domain = ""
+    out = []
+    for _ in range(40):
+        n = f"{random.choice(_WORDS_A)}-{random.choice(_WORDS_B)}"
+        if random.random() < .4:
+            n += str(random.randint(2, 99))
+        if not check_name(n) and not db().get(make_key(n, suffix, domain)) and n not in out:
+            out.append(n)
+        if len(out) == 5:
+            break
+    return {"names": out}
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap(req: Request):
+    base = f"{req.headers.get('x-forwarded-proto', req.url.scheme)}://{req.headers.get('host', req.url.netloc)}"
+    return Response(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{base}/</loc></url></urlset>', media_type="application/xml")
 
 
 class Link(BaseModel):
@@ -748,7 +839,7 @@ def admin_reports(x_admin_key: str | None = Header(None)):
 
 @app.get("/robots.txt", include_in_schema=False)
 def robots():
-    return Response("User-agent: *\nAllow: /\nDisallow: /admin\n", media_type="text/plain")
+    return Response("User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: /sitemap.xml\n", media_type="text/plain")
 
 
 @app.get("/api/stats")
