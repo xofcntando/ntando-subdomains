@@ -460,6 +460,24 @@ def me(req: Request):
     return {"email": email, "names": names}
 
 
+@app.get("/api/me/export")
+def export_mine(req: Request):
+    """Everything the logged-in user owns, as JSON (no tokens)."""
+    email = current_user(req)
+    if not email or not db().user_get(email):
+        raise HTTPException(401, "Log in first.")
+    names = []
+    for n in db().links_for(email):
+        r = db().get(n)
+        if r:
+            names.append({"hostname": host_of(n), "type": r["type"], "target": r["target"], "status": r.get("status"),
+                          "created": r.get("created"),
+                          "txt": [{"hostname": (f"{t['label']}." if t["label"] else "") + host_of(n), "value": t["value"]}
+                                  for t in db().txt_list(n)]})
+    return JSONResponse({"email": email, "names": names},
+                        headers={"Content-Disposition": 'attachment; filename="ntando-names.json"'})
+
+
 class PwChange(BaseModel):
     current: str
     new: str
@@ -1005,16 +1023,30 @@ def _txt_row(name, row_, can):
 
 
 @app.get("/api/claim/{name}/txt")
-def txt_list(name: str, req: Request, x_manage_token: str | None = Header(None)):
+async def txt_list(name: str, req: Request, x_manage_token: str | None = Header(None), check: bool = False):
     name = norm(name)
     _txt_row(name, x_manage_token, current_user(req))
-    return [{"label": t["label"], "hostname": (f"{t['label']}." if t["label"] else "") + host_of(name), "value": t["value"]}
-            for t in db().txt_list(name)]
+    out = []
+    for t in db().txt_list(name):
+        host = (f"{t['label']}." if t["label"] else "") + host_of(name)
+        item = {"label": t["label"], "hostname": host, "value": t["value"]}
+        if check:
+            # Is the record visible in public DNS yet? None means the lookup itself failed.
+            try:
+                async with httpx.AsyncClient(timeout=8) as c:
+                    r = await c.get("https://dns.google/resolve", params={"name": host, "type": "TXT"})
+                seen = [a["data"].strip('"') for a in r.json().get("Answer", []) if a.get("type") == 16]
+                item["live"] = t["value"] in seen
+            except Exception:
+                item["live"] = None
+        out.append(item)
+    return out
 
 
 @app.post("/api/claim/{name}/txt", status_code=201)
 async def txt_add(name: str, body: Txt, req: Request, x_manage_token: str | None = Header(None)):
     name = norm(name)
+    throttle("txt", client_ip(req), 20, 3600)
     _txt_row(name, x_manage_token, current_user(req))
     existing = db().txt_list(name)
     old = next((t for t in existing if t["label"] == body.label), None)
@@ -1033,6 +1065,7 @@ async def txt_add(name: str, body: Txt, req: Request, x_manage_token: str | None
 def rotate_token(name: str, req: Request, x_manage_token: str | None = Header(None)):
     """Issue a fresh manage token and invalidate the old one (use this if a token was ever shared or leaked)."""
     name = norm(name)
+    throttle("rotate", client_ip(req), 10, 3600)
     _txt_row(name, x_manage_token, current_user(req))
     new = secrets.token_urlsafe(24)
     db().set_token(name, new)
@@ -1112,7 +1145,8 @@ async def release(name: str, req: Request, x_manage_token: str | None = Header(N
 @app.get("/api/admin/claims")
 def admin_list(x_admin_key: str | None = Header(None)):
     admin(x_admin_key)
-    return [{k: r.get(k) for k in FIELDS if k != "manage_token"} | {"hostname": host_of(r['name'])} for r in db().all()]
+    return [{k: r.get(k) for k in FIELDS if k != "manage_token"} | {"hostname": host_of(r['name'])}
+            | {"txt": [{"label": t["label"], "value": t["value"]} for t in db().txt_list(r["name"])]} for r in db().all()]
 
 
 @app.delete("/api/admin/claims/{name}")

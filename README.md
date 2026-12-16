@@ -9,6 +9,9 @@ Free subdomain claims on `BASE_DOMAIN` (default `ntando.opik.net`), built with F
 - `DELETE /api/claim/{name}` with header `X-Manage-Token` releases a name
 - `GET /api/admin/claims`, `DELETE /api/admin/claims/{name}` with header `X-Admin-Key`
 - `GET /api/claim/{name}/txt`, `POST /api/claim/{name}/txt` `{label, value}`, `DELETE /api/claim/{name}/txt?label=` manage TXT records (label starts with `_`, or empty for the name itself; max 5 per name; manage token or login)
+- `GET /api/claim/{name}/txt?check=true` also reports whether each TXT record is visible in public DNS (`live`)
+- `GET /api/me/export` (logged in) downloads all your names and TXT records as JSON
+- TXT writes are limited to 20 per hour per IP, token rotation to 10
 - `POST /api/claim/{name}/rotate-token` issues a new manage token and invalidates the old one
 - `GET /health` (liveness), `GET /health/db` (readiness, 503 if the database is down), `GET /docs`
 
