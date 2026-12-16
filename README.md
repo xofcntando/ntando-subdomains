@@ -8,7 +8,9 @@ Free subdomain claims on `BASE_DOMAIN` (default `ntando.opik.net`), built with F
 - `POST /api/claim` `{name, type: CNAME|A, target, email}` returns a `manage_token`
 - `DELETE /api/claim/{name}` with header `X-Manage-Token` releases a name
 - `GET /api/admin/claims`, `DELETE /api/admin/claims/{name}` with header `X-Admin-Key`
-- `GET /health`, `GET /docs`
+- `GET /api/claim/{name}/txt`, `POST /api/claim/{name}/txt` `{label, value}`, `DELETE /api/claim/{name}/txt?label=` manage TXT records (label starts with `_`, or empty for the name itself; max 5 per name; manage token or login)
+- `POST /api/claim/{name}/rotate-token` issues a new manage token and invalidates the old one
+- `GET /health` (liveness), `GET /health/db` (readiness, 503 if the database is down), `GET /docs`
 
 ## Abuse controls
 Reserved-name list, strict name validation, 3 names per email, 5 claims per IP per hour, CNAMEs cannot loop back into the domain, A records must be public IPv4.

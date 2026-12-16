@@ -91,6 +91,20 @@ async def validation_handler(request: Request, exc: RequestValidationError):
     return JSONResponse({"detail": f"{field}: {msg}"}, status_code=422)
 
 
+@app.exception_handler(Exception)
+async def db_down_handler(request: Request, exc: Exception):
+    """A database outage should read as a temporary 503, not a raw 500."""
+    try:
+        from pymongo.errors import PyMongoError
+        db_errors = (PyMongoError, sqlite3.Error)
+    except Exception:
+        db_errors = (sqlite3.Error,)
+    log.exception("Unhandled error on %s", request.url.path)
+    if isinstance(exc, db_errors):
+        return JSONResponse({"detail": "The database is temporarily unavailable. Please try again in a minute."}, status_code=503)
+    return JSONResponse({"detail": "Internal server error."}, status_code=500)
+
+
 MONGODB_URI = os.getenv("MONGODB_URI", "")
 FIELDS = ("name", "type", "target", "email", "ip", "created", "status", "cf_id", "manage_token")
 
@@ -190,6 +204,10 @@ class SqliteStore:
     def count(self):
         return self.c.execute("SELECT COUNT(*) FROM claims WHERE status='active'").fetchone()[0]
 
+    def set_token(self, name, token):
+        with self.c:
+            self.c.execute("UPDATE claims SET manage_token=? WHERE name=?", (token, name))
+
     def update(self, name, **f):
         with self.c:
             self.c.execute("UPDATE claims SET type=?, target=?, cf_id=? WHERE name=?", (f["type"], f["target"], f["cf_id"], name))
@@ -276,6 +294,9 @@ class MongoStore:
 
     def count(self):
         return self.col.count_documents({"status": "active"})
+
+    def set_token(self, name, token):
+        self.col.update_one({"name": name}, {"$set": {"manage_token": token}})
 
     def update(self, name, **f):
         self.col.update_one({"name": name}, {"$set": {"type": f["type"], "target": f["target"], "cf_id": f["cf_id"]}})
@@ -762,7 +783,18 @@ def admin(key: str | None):
 
 @app.get("/health")
 def health():
+    """Liveness only: stays up even if the database is down, so Render does not restart the service."""
     return {"status": "ok"}
+
+
+@app.get("/health/db")
+def health_db():
+    """Readiness: actually touches the database."""
+    try:
+        return {"status": "ok", "db": db().kind, "claimed": db().count()}
+    except Exception:
+        log.exception("Database health check failed")
+        return JSONResponse({"status": "down", "db": "unreachable"}, status_code=503)
 
 
 @app.get("/api/config")
@@ -995,6 +1027,16 @@ async def txt_add(name: str, body: Txt, req: Request, x_manage_token: str | None
     ref = await cf_create(name, "TXT", body.value, body.label)
     db().txt_set(name, body.label, body.value, ref)
     return {"hostname": (f"{body.label}." if body.label else "") + host_of(name), "type": "TXT", "value": body.value}
+
+
+@app.post("/api/claim/{name}/rotate-token")
+def rotate_token(name: str, req: Request, x_manage_token: str | None = Header(None)):
+    """Issue a fresh manage token and invalidate the old one (use this if a token was ever shared or leaked)."""
+    name = norm(name)
+    _txt_row(name, x_manage_token, current_user(req))
+    new = secrets.token_urlsafe(24)
+    db().set_token(name, new)
+    return {"hostname": host_of(name), "manage_token": new}
 
 
 @app.delete("/api/claim/{name}/txt")
