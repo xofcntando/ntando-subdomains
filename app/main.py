@@ -107,7 +107,22 @@ class SqliteStore:
         )
         self.c.execute("CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY, pw TEXT NOT NULL, created INTEGER NOT NULL)")
         self.c.execute("CREATE TABLE IF NOT EXISTS links(name TEXT PRIMARY KEY, email TEXT NOT NULL)")
+        self.c.execute("CREATE TABLE IF NOT EXISTS txts(name TEXT NOT NULL, label TEXT NOT NULL, value TEXT NOT NULL, ref TEXT, PRIMARY KEY(name,label))")
         self.kind = "sqlite"
+
+    def txt_list(self, name):
+        return [dict(r) for r in self.c.execute("SELECT label,value,ref FROM txts WHERE name=? ORDER BY label", (name,))]
+
+    def txt_set(self, name, label, value, ref):
+        with self.c:
+            self.c.execute("INSERT OR REPLACE INTO txts(name,label,value,ref) VALUES(?,?,?,?)", (name, label, value, ref))
+
+    def txt_del(self, name, label=None):
+        with self.c:
+            if label is None:
+                self.c.execute("DELETE FROM txts WHERE name=?", (name,))
+            else:
+                self.c.execute("DELETE FROM txts WHERE name=? AND label=?", (name, label))
 
     def user_get(self, email):
         r = self.c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
@@ -193,6 +208,17 @@ class MongoStore:
         self.users.create_index("email", unique=True)
         self.links.create_index("name", unique=True)
         self.links.create_index("email")
+        self.txts = db_["txts"]
+        self.txts.create_index([("name", ASCENDING), ("label", ASCENDING)], unique=True)
+
+    def txt_list(self, name):
+        return list(self.txts.find({"name": name}, {"_id": 0, "label": 1, "value": 1, "ref": 1}).sort("label", 1))
+
+    def txt_set(self, name, label, value, ref):
+        self.txts.update_one({"name": name, "label": label}, {"$set": {"value": value, "ref": ref}}, upsert=True)
+
+    def txt_del(self, name, label=None):
+        self.txts.delete_many({"name": name} if label is None else {"name": name, "label": label})
 
     def user_get(self, email):
         return self.users.find_one({"email": email}, {"_id": 0})
@@ -605,11 +631,14 @@ async def dynu_domain_id(c: httpx.AsyncClient) -> str:
     raise HTTPException(502, "DNS provider: domain not found in the Dynu account.")
 
 
-async def dynu_create(name: str, rtype: str, target: str) -> str:
+async def dynu_create(name: str, rtype: str, target: str, prefix: str = "") -> str:
     async with httpx.AsyncClient(timeout=15) as c:
         did = await dynu_domain_id(c)
-        body = {"nodeName": name, "recordType": rtype, "ttl": 300, "state": True}
-        body["host" if rtype == "CNAME" else ("ipv6Address" if rtype == "AAAA" else "ipv4Address")] = target
+        body = {"nodeName": f"{prefix}.{name}" if prefix else name, "recordType": rtype, "ttl": 300, "state": True}
+        if rtype == "TXT":
+            body["textData"] = target
+        else:
+            body["host" if rtype == "CNAME" else ("ipv6Address" if rtype == "AAAA" else "ipv4Address")] = target
         r = await c.post(f"{DYNU}/dns/{did}/record", json=body,
                          headers={"API-Key": DYNU_API_KEY, "Accept": "application/json"})
     try:
@@ -652,11 +681,12 @@ async def dnshe_subdomain_id(c: httpx.AsyncClient, domain: str) -> int:
     raise HTTPException(502, "DNS provider: domain not found in the DNSHE account.")
 
 
-async def dnshe_create(key: str, rtype: str, target: str) -> str:
+async def dnshe_create(key: str, rtype: str, target: str, prefix: str = "") -> str:
+    rel = f"{prefix}.{rel_of(key)}" if prefix else rel_of(key)
     async with httpx.AsyncClient(timeout=20) as c:
         sid = await dnshe_subdomain_id(c, domain_of(key))
         r = await c.post(DNSHE, params={"m": "domain_hub", "endpoint": "dns_records", "action": "create"}, headers=_dnshe_headers(),
-                         json={"subdomain_id": sid, "type": rtype, "name": rel_of(key), "content": target, "ttl": 600})
+                         json={"subdomain_id": sid, "type": rtype, "name": rel, "content": target, "ttl": 600})
     try:
         j = r.json()
     except ValueError:
@@ -681,19 +711,19 @@ def auto_dns_for(domain: str) -> bool:
     return bool(DNSHE_API_KEY and DNSHE_API_SECRET)
 
 
-async def cf_create(name: str, rtype: str, target: str) -> str | None:
+async def cf_create(name: str, rtype: str, target: str, prefix: str = "") -> str | None:
     try:
         if domain_of(name) != BASE_DOMAIN:
-            return await dnshe_create(name, rtype, target) if auto_dns_for(domain_of(name)) else None
+            return await dnshe_create(name, rtype, target, prefix) if auto_dns_for(domain_of(name)) else None
         if DYNU_API_KEY:
-            return await dynu_create(name, rtype, target)
+            return await dynu_create(name, rtype, target, prefix)
         if not (CF_API_TOKEN and CF_ZONE_ID):
             return None
         async with httpx.AsyncClient(timeout=15) as c:
             r = await c.post(
                 f"https://api.cloudflare.com/client/v4/zones/{CF_ZONE_ID}/dns_records",
                 headers={"Authorization": f"Bearer {CF_API_TOKEN}"},
-                json={"type": rtype, "name": f"{name}.{BASE_DOMAIN}", "content": target, "ttl": 300, "proxied": False},
+                json={"type": rtype, "name": f"{prefix + '.' if prefix else ''}{name}.{BASE_DOMAIN}", "content": target, "ttl": 300, "proxied": False},
             )
         try:
             j = r.json()
@@ -908,6 +938,78 @@ async def update_claim(name: str, body: Update, req: Request, x_manage_token: st
     return {"hostname": host_of(name), "type": body.type, "target": body.target}
 
 
+MAX_TXT_PER_NAME = int(os.getenv("MAX_TXT_PER_NAME", "5"))
+TXT_LABEL_RE = re.compile(r"^_[a-z0-9](?:[a-z0-9._-]{0,48}[a-z0-9])?$")
+
+
+class Txt(BaseModel):
+    label: str = ""
+    value: str
+
+    @field_validator("label")
+    @classmethod
+    def v_label(cls, v):
+        v = (v or "").strip().lower().strip(".")
+        if v in ("@",):
+            v = ""
+        if v and (not TXT_LABEL_RE.match(v) or ".." in v):
+            raise ValueError("label must start with an underscore, like _verify (or leave it empty for the name itself)")
+        return v
+
+    @field_validator("value")
+    @classmethod
+    def v_value(cls, v):
+        v = v.strip()
+        if not v or len(v) > 255 or any(ord(ch) < 32 or ord(ch) > 126 for ch in v) or '"' in v or "\\" in v:
+            raise ValueError("value must be 1-255 printable characters without quotes")
+        return v
+
+
+def _txt_row(name, row_, can):
+    row = db().get(name)
+    if not row or not can_manage(row, name, row_, can):
+        raise HTTPException(404, "Not found or wrong token.")
+    return row
+
+
+@app.get("/api/claim/{name}/txt")
+def txt_list(name: str, req: Request, x_manage_token: str | None = Header(None)):
+    name = norm(name)
+    _txt_row(name, x_manage_token, current_user(req))
+    return [{"label": t["label"], "hostname": (f"{t['label']}." if t["label"] else "") + host_of(name), "value": t["value"]}
+            for t in db().txt_list(name)]
+
+
+@app.post("/api/claim/{name}/txt", status_code=201)
+async def txt_add(name: str, body: Txt, req: Request, x_manage_token: str | None = Header(None)):
+    name = norm(name)
+    _txt_row(name, x_manage_token, current_user(req))
+    existing = db().txt_list(name)
+    old = next((t for t in existing if t["label"] == body.label), None)
+    if not old and len(existing) >= MAX_TXT_PER_NAME:
+        raise HTTPException(429, f"Limit of {MAX_TXT_PER_NAME} TXT records per name.")
+    if not auto_dns_for(domain_of(name)):
+        raise HTTPException(503, "Automatic DNS is not enabled for this domain.")
+    if old:
+        await cf_delete(old.get("ref"))
+    ref = await cf_create(name, "TXT", body.value, body.label)
+    db().txt_set(name, body.label, body.value, ref)
+    return {"hostname": (f"{body.label}." if body.label else "") + host_of(name), "type": "TXT", "value": body.value}
+
+
+@app.delete("/api/claim/{name}/txt")
+async def txt_delete(name: str, label: str, req: Request, x_manage_token: str | None = Header(None)):
+    name = norm(name)
+    _txt_row(name, x_manage_token, current_user(req))
+    label = label.strip().lower().strip(".")
+    row = next((t for t in db().txt_list(name) if t["label"] == label), None)
+    if not row:
+        raise HTTPException(404, "No such TXT record.")
+    await cf_delete(row.get("ref"))
+    db().txt_del(name, label)
+    return {"deleted": (f"{label}." if label else "") + host_of(name)}
+
+
 @app.post("/api/claim", status_code=201)
 async def claim(body: Claim, req: Request):
     err = check_name(body.name) or check_target(body.type, body.target)
@@ -957,6 +1059,9 @@ async def release(name: str, req: Request, x_manage_token: str | None = Header(N
     if not row or not can_manage(row, name, x_manage_token, current_user(req)):
         raise HTTPException(404, "Not found or wrong token.")
     await cf_delete(row.get("cf_id"))
+    for t in db().txt_list(name):
+        await cf_delete(t.get("ref"))
+    db().txt_del(name)
     db().delete(name)
     db().link_del(name)
     return {"released": name}
@@ -976,6 +1081,9 @@ async def admin_delete(name: str, x_admin_key: str | None = Header(None)):
     if not row:
         raise HTTPException(404, "Not found.")
     await cf_delete(row.get("cf_id"))
+    for t in db().txt_list(name):
+        await cf_delete(t.get("ref"))
+    db().txt_del(name)
     db().delete(name)
     db().link_del(name)
     return {"removed": name}

@@ -173,6 +173,11 @@ dialog::backdrop{background:rgba(5,5,12,.7);backdrop-filter:blur(4px)}
 <div class="f"><label for="nt">New target</label><input id="nt" placeholder="new-site.onrender.com or an IP" autocapitalize="off"></div>
 <div class="f"><label for="ntt">Record type</label><select id="ntt"><option>CNAME</option><option>A</option><option>AAAA</option></select></div>
 <button class="go" id="upd" type="button">Update</button></div>
+<div class="mng" style="margin-top:12px">
+<div class="f"><label for="txl">TXT label (optional)</label><input id="txl" placeholder="_verify (leave empty for the name itself)" autocapitalize="off"></div>
+<div class="f"><label for="txv">TXT value</label><input id="txv" placeholder="verification code from your provider" autocomplete="off"></div>
+<button class="go" id="txa" type="button">Add TXT</button></div>
+<div style="margin-top:8px"><button type="button" id="txls" class="go" style="width:auto;display:inline-block;padding:8px 18px;background:transparent;border:1px solid var(--bad);color:inherit">List TXT records</button></div>
 <div style="margin-top:14px"><button class="go" id="rel" type="button" style="width:auto;display:inline-block;padding:12px 24px;background:transparent;border:1px solid var(--bad);color:var(--bad)">Release this name</button></div>
 <div id="rmsg" role="status" aria-live="polite" style="margin-top:14px"></div></section>
 
@@ -259,6 +264,11 @@ $("chk").onclick=()=>{const n=mine();if(!n){$("rmsg").className="bad";$("rmsg").
 $("upd").onclick=()=>{const n=mine(),k=$("rt").value.trim(),v=$("nt").value.trim();
  if(!n||(!k&&!(me&&me.email))||!v){$("rmsg").className="bad";$("rmsg").textContent="Enter the address, token and new target.";return}
  call("/api/claim/"+encodeURIComponent(n),{method:"PUT",headers:{"content-type":"application/json","X-Manage-Token":k},body:JSON.stringify({type:$("ntt").value,target:v})},j=>`${j.hostname} now points to ${j.target}.`)};
+function txAuth(){const n=mine(),k=$("rt").value.trim();if(!n||(!k&&!(me&&me.email))){$("rmsg").className="bad";$("rmsg").textContent="Enter the address and its token.";return null}return {n,k}}
+$("txa").onclick=()=>{const a=txAuth();if(!a)return;const v=$("txv").value.trim();if(!v){$("rmsg").className="bad";$("rmsg").textContent="Enter the TXT value.";return}
+ call("/api/claim/"+encodeURIComponent(a.n)+"/txt",{method:"POST",headers:{"content-type":"application/json","X-Manage-Token":a.k},body:JSON.stringify({label:$("txl").value.trim(),value:v})},j=>`TXT added at ${j.hostname}. It can take a few minutes to show up.`)};
+$("txls").onclick=()=>{const a=txAuth();if(!a)return;
+ call("/api/claim/"+encodeURIComponent(a.n)+"/txt",{headers:{"X-Manage-Token":a.k}},j=>j.length?j.map(t=>`${t.hostname}  ${t.value}`).join("  |  "):"No TXT records yet.")};
 $("rel").onclick=()=>{const n=mine(),k=$("rt").value.trim();
  if(!n||(!k&&!(me&&me.email))){$("rmsg").className="bad";$("rmsg").textContent="Enter the address and its token.";return}
  if(!confirm("Release "+hostOf(n)+"? This cannot be undone."))return;
