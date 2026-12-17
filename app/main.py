@@ -8,6 +8,8 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, EmailStr, field_validator
 
+APP_VERSION = os.getenv("APP_VERSION", "0.9.0-beta")
+APP_CHANNEL = os.getenv("APP_CHANNEL", "beta")
 BASE_DOMAIN = os.getenv("BASE_DOMAIN", "ntando.opik.net").strip(".").lower()
 ADMIN_KEY = os.getenv("ADMIN_KEY", "")
 MAX_PER_EMAIL = int(os.getenv("MAX_PER_EMAIL", "3"))
@@ -15,7 +17,7 @@ MAX_PER_EMAIL = int(os.getenv("MAX_PER_EMAIL", "3"))
 # "" (the plain ending) is always offered and stays the default.
 SUFFIXES = [x.strip().lower() for x in os.getenv("SUFFIXES", "mods,zim,dev,app,ai,shop,store,studio,blog,portfolio,cloud,tech,games,music,art,bots,web,hub,live,tv,kids,pro,tools,farm,io,co,xyz,site,online,club,fun,space,life,world,zone,team,social,news,media,vip,gg,lol,one,link,page,wiki,design,agency,works,network,digital,systems,email,host,codes,fyi").split(",") if x.strip()]
 # Extra base domains served alongside BASE_DOMAIN. Their DNS is managed through DNSHE.
-EXTRA_DOMAINS = [d.strip().strip(".").lower() for d in os.getenv("EXTRA_DOMAINS", "ntando.bot.cd").split(",") if d.strip()]
+EXTRA_DOMAINS = [d.strip().strip(".").lower() for d in os.getenv("EXTRA_DOMAINS", "ntando.bot.cd,ntando.bbroot.com").split(",") if d.strip()]
 DOMAINS = [BASE_DOMAIN] + [d for d in EXTRA_DOMAINS if d != BASE_DOMAIN]
 DNSHE_API_KEY = os.getenv("DNSHE_API_KEY", "")
 DNSHE_API_SECRET = os.getenv("DNSHE_API_SECRET", "")
@@ -70,7 +72,7 @@ def make_key(label: str, suffix: str = "", domain: str = "") -> str:
 
 STATIC = Path(__file__).parent / "static"
 log = logging.getLogger("ntando")
-app = FastAPI(title="Ntando Subdomains", docs_url="/docs")
+app = FastAPI(title="Ntando Subdomains", version=APP_VERSION, docs_url="/docs")
 
 
 @app.exception_handler(RequestValidationError)
@@ -817,7 +819,7 @@ def health_db():
 
 @app.get("/api/config")
 def config():
-    return {"base_domain": BASE_DOMAIN, "auto_dns": auto_dns_for(BASE_DOMAIN), "suffixes": SUFFIXES,
+    return {"version": APP_VERSION, "channel": APP_CHANNEL, "base_domain": BASE_DOMAIN, "auto_dns": auto_dns_for(BASE_DOMAIN), "suffixes": SUFFIXES,
             "domains": [{"name": d, "auto_dns": auto_dns_for(d)} for d in DOMAINS]}
 
 

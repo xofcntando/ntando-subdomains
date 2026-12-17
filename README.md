@@ -1,4 +1,6 @@
-# Ntando Subdomains
+# Ntando Subdomains (beta)
+
+Current version: `0.9.0-beta` (set `APP_VERSION` / `APP_CHANNEL` to override; both are shown in `GET /api/config`). Beta changes land on the `beta` branch and deploy to the `ntando-subdomains-beta` Render service; `main` stays stable.
 
 Free subdomain claims on `BASE_DOMAIN` (default `ntando.opik.net`), built with FastAPI and deployable as a Render web service.
 
@@ -24,7 +26,7 @@ Reserved-name list, strict name validation, 3 names per email, 5 claims per IP p
 3. Optional automatic DNS: put the domain on Cloudflare, then set `CF_API_TOKEN` (Zone: DNS Edit) and `CF_ZONE_ID`. Without them, claims are stored and the admin adds the records by hand.
 
 ## Extra domains (DNSHE)
-`EXTRA_DOMAINS` (default `ntando.bot.cd`, comma separated) serves more base domains next to `BASE_DOMAIN`. Claims on them are stored as the full hostname (e.g. `name.ntando.bot.cd`). Set `DNSHE_API_KEY` and `DNSHE_API_SECRET` (from my.dnshe.com, Manage domains, API Management) and records are created automatically in the DNSHE-hosted domain. Pass `domain` to `POST /api/claim` and `GET /api/check`; `GET /api/config` lists the domains.
+`EXTRA_DOMAINS` (default `ntando.bot.cd,ntando.bbroot.com`, comma separated) serves more base domains next to `BASE_DOMAIN`. Claims on them are stored as the full hostname (e.g. `name.ntando.bot.cd`). Set `DNSHE_API_KEY` and `DNSHE_API_SECRET` (from my.dnshe.com, Manage domains, API Management) and records are created automatically in the DNSHE-hosted domain. Pass `domain` to `POST /api/claim` and `GET /api/check`; `GET /api/config` lists the domains.
 
 ## Storage
 SQLite at `DATA_DIR` (default `data/`). On the free Render plan the disk is ephemeral, so claims reset on redeploy. Add a persistent disk (paid plan) and set `DATA_DIR=/var/data` for a real launch.

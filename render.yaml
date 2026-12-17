@@ -15,7 +15,47 @@ services:
       - key: ADMIN_KEY
         generateValue: true
       - key: EXTRA_DOMAINS
-        value: ntando.bot.cd
+        value: ntando.bot.cd,ntando.bbroot.com
+      - key: APP_CHANNEL
+        value: stable
+      - key: MAX_PER_EMAIL
+        value: "3"
+      # Optional: set these to create DNS records automatically on Cloudflare.
+      # Without them, claims are stored and the admin copies the records to the DNS host.
+      - key: MONGODB_URI
+        sync: false
+      - key: DYNU_API_KEY
+        sync: false
+      - key: DNSHE_API_KEY
+        sync: false
+      - key: DNSHE_API_SECRET
+        sync: false
+      - key: CF_API_TOKEN
+        sync: false
+      - key: CF_ZONE_ID
+        sync: false
+  - type: web
+    name: ntando-subdomains-beta
+    branch: beta
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: BASE_DOMAIN
+        value: ntando.opik.net
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: EXTRA_DOMAINS
+        value: ntando.bot.cd,ntando.bbroot.com
+      - key: APP_CHANNEL
+        value: beta
+      - key: APP_VERSION
+        value: 0.9.0-beta
       - key: MAX_PER_EMAIL
         value: "3"
       # Optional: set these to create DNS records automatically on Cloudflare.
