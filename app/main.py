@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, EmailStr, field_validator
 
-APP_VERSION = os.getenv("APP_VERSION", "0.9.0-beta")
+APP_VERSION = os.getenv("APP_VERSION", "0.10.0-beta")
 APP_CHANNEL = os.getenv("APP_CHANNEL", "beta")
 BASE_DOMAIN = os.getenv("BASE_DOMAIN", "ntando.opik.net").strip(".").lower()
 ADMIN_KEY = os.getenv("ADMIN_KEY", "")
@@ -72,6 +72,7 @@ def make_key(label: str, suffix: str = "", domain: str = "") -> str:
 
 STATIC = Path(__file__).parent / "static"
 log = logging.getLogger("ntando")
+STARTED = time.time()
 app = FastAPI(title="Ntando Subdomains", version=APP_VERSION, docs_url="/docs")
 
 
@@ -552,7 +553,8 @@ def random_names(suffix: str = "", domain: str = ""):
 @app.get("/sitemap.xml", include_in_schema=False)
 def sitemap(req: Request):
     base = f"{req.headers.get('x-forwarded-proto', req.url.scheme)}://{req.headers.get('host', req.url.netloc)}"
-    return Response(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>{base}/</loc></url></urlset>', media_type="application/xml")
+    urls = "".join(f"<url><loc>{base}{p}</loc></url>" for p in ("/", "/status", "/changelog"))
+    return Response(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>', media_type="application/xml")
 
 
 class Link(BaseModel):
@@ -922,6 +924,69 @@ def admin_reports(x_admin_key: str | None = Header(None)):
 @app.get("/robots.txt", include_in_schema=False)
 def robots():
     return Response("User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: /sitemap.xml\n", media_type="text/plain")
+
+
+@app.get("/api/system")
+def system():
+    """Public snapshot for the status page: version, uptime, database state and per-domain DNS automation."""
+    try:
+        claimed, db_ok = db().count(), True
+    except Exception:
+        claimed, db_ok = None, False
+    return {"version": APP_VERSION, "channel": APP_CHANNEL, "uptime_seconds": int(time.time() - STARTED),
+            "database": "ok" if db_ok else "down", "claimed": claimed, "per_email_limit": MAX_PER_EMAIL,
+            "domains": [{"name": d, "auto_dns": auto_dns_for(d)} for d in DOMAINS]}
+
+
+class Feedback(BaseModel):
+    message: str
+    contact: str = ""
+
+    @field_validator("message")
+    @classmethod
+    def _msg(cls, v):
+        v = v.strip()
+        if len(v) < 5:
+            raise ValueError("Tell us a little more (at least 5 characters).")
+        return v[:1000]
+
+
+_FEEDBACK = []
+
+
+@app.post("/api/feedback", status_code=201)
+def feedback(body: Feedback, req: Request):
+    ip = client_ip(req)
+    throttle("feedback", ip, 5, 3600)
+    rec = {"message": body.message, "contact": body.contact.strip()[:120], "version": APP_VERSION,
+           "ip": ip, "created": int(time.time())}
+    log.info("BETA FEEDBACK %s", rec)
+    try:
+        if hasattr(db(), "col"):
+            db().col.database["feedback"].insert_one(dict(rec))
+        else:
+            _FEEDBACK.append(rec)
+    except Exception:
+        log.exception("Could not store feedback")
+    return {"received": True}
+
+
+@app.get("/api/admin/feedback")
+def admin_feedback(x_admin_key: str | None = Header(None)):
+    admin(x_admin_key)
+    if hasattr(db(), "col"):
+        return list(db().col.database["feedback"].find({}, {"_id": 0, "ip": 0}).sort("created", -1).limit(200))
+    return [{k: v for k, v in r.items() if k != "ip"} for r in reversed(_FEEDBACK)]
+
+
+@app.get("/status", include_in_schema=False)
+def status_page():
+    return FileResponse(STATIC / "status.html", headers={"Cache-Control": "no-cache, must-revalidate"})
+
+
+@app.get("/changelog", include_in_schema=False)
+def changelog_page():
+    return FileResponse(STATIC / "changelog.html", headers={"Cache-Control": "no-cache, must-revalidate"})
 
 
 @app.get("/api/stats")

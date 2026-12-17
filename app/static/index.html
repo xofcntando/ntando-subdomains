@@ -1,117 +1,40 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ntando - free subdomains for your projects</title>
-<meta property="og:title" content="Ntando - free subdomains for your projects"><meta property="og:description" content="Claim a free subdomain and point it at your site. No card, live in minutes."><meta property="og:type" content="website"><meta name="twitter:card" content="summary">
+<title>Ntando - free subdomains for the things you build</title>
 <meta name="description" content="Claim a free subdomain on ntando.opik.net, ntando.bot.cd or ntando.bbroot.com and point it at your site. No card, DNS goes live in minutes.">
+<meta property="og:title" content="Ntando - free subdomains for the things you build"><meta property="og:description" content="Claim a free subdomain and point it at your site. No card, live in minutes."><meta property="og:type" content="website"><meta name="twitter:card" content="summary"><meta name="theme-color" content="#0b1511">
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#0b0b12;--bg2:#12121c;--panel:#161624;--line:#27273b;--ink:#f4f4fb;--mut:#9a9ab5;--gold:#c6ff3d;--acc2:#8b7bff;--ok:#5af0a6;--bad:#ff6b7a;
---sans:"Space Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;--r:18px}
-[data-theme=light]{--bg:#f7f7fb;--bg2:#ffffff;--panel:#ffffff;--line:#e3e3ee;--ink:#14141f;--mut:#62627a;--gold:#5b3df5;--acc2:#a4e600;--ok:#0f9d5f;--bad:#d6334a}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
-body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(700px 420px at 12% -5%,color-mix(in srgb,var(--acc2) 28%,transparent),transparent 65%),radial-gradient(640px 400px at 95% 8%,color-mix(in srgb,var(--gold) 18%,transparent),transparent 60%),linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 56px;opacity:.55;mask-image:linear-gradient(#000 40%,transparent 95%)}
-a{color:var(--gold)}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
-.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
-nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);background:color-mix(in srgb,var(--bg) 70%,transparent);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;justify-content:space-between;align-items:center;height:64px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:-.02em}.brand img{width:32px;height:32px;border-radius:9px}.brand i{font-style:normal;color:var(--gold)}
-nav .r{display:flex;align-items:center;gap:6px}nav a.l{color:var(--mut);text-decoration:none;font-size:15px;padding:8px 12px;border-radius:10px}nav a.l:hover{color:var(--ink);background:var(--panel)}
-nav a#authbtn{background:var(--gold);color:var(--bg);font-weight:700;margin-left:4px}nav a#authbtn:hover{filter:brightness(1.08);background:var(--gold);color:var(--bg)}
-[data-theme=light] nav a#authbtn{color:#fff}
-@media(max-width:700px){nav a.l:not(#authbtn){display:none}}
-.tgl{all:unset;cursor:pointer;font-size:18px;color:var(--mut);padding:8px 10px;border-radius:10px;margin-left:2px}.tgl:hover{color:var(--ink);background:var(--panel)}
-.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:44px;align-items:center;padding:72px 0 40px}@media(max-width:900px){.hero{grid-template-columns:1fr;padding-top:44px}}
-.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 14px;font:13px var(--mono);color:var(--mut);margin-bottom:22px}.pill b{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 25%,transparent)}
-h1{font-size:clamp(42px,6.4vw,78px);line-height:.98;letter-spacing:-.04em;font-weight:700;margin:0 0 20px}h1 em{font-style:normal;background:linear-gradient(90deg,var(--gold),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
-.lead{color:var(--mut);font-size:19px;max-width:48ch;margin:0 0 30px}.lead code{font-family:var(--mono);color:var(--ink);font-size:.9em}
-.bar{display:flex;align-items:center;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:6px 10px 6px 26px;font:600 clamp(16px,2.6vw,21px) var(--mono);transition:box-shadow .2s,border-color .2s}
-.bar:focus-within{border-color:var(--gold);box-shadow:0 0 0 5px color-mix(in srgb,var(--gold) 22%,transparent)}
-.bar input{flex:1;min-width:0;border:0;background:none;font:inherit;color:var(--ink);padding:14px 4px;outline:none;text-align:right}.bar input::placeholder{color:var(--mut);opacity:.6}
-.bar select{appearance:none;-webkit-appearance:none;border:0;background:none;color:var(--gold);font:inherit;cursor:pointer;padding:12px 28px 12px 0;max-width:52%;text-overflow:ellipsis;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239a9ab5' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 8px center}
-.bar select option{background:var(--panel);color:var(--ink)}
-.avail{min-height:28px;margin:14px 8px 0;font:14px var(--mono)}.ok{color:var(--ok)}.bad{color:var(--bad)}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mut);margin-right:8px;vertical-align:middle}.ok .dot{background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 22%,transparent)}.bad .dot{background:var(--bad)}
-@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}.shake{animation:shake .25s}
-.hint{color:var(--mut);font-size:14px;margin:6px 0 14px}
-.presets{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
-.presets button{all:unset;cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 14px;font-size:14px;color:var(--mut)}.presets button:hover,.presets button:focus-visible{border-color:var(--gold);color:var(--ink)}
-.term{background:var(--bg2);border:1px solid var(--line);border-radius:22px;box-shadow:0 40px 80px -40px rgba(0,0,0,.7);overflow:hidden}
-.term .tb{display:flex;gap:7px;padding:14px 16px;border-bottom:1px solid var(--line)}.term .tb i{width:11px;height:11px;border-radius:50%;background:var(--line)}.term .tb i:nth-child(1){background:#ff6b6b}.term .tb i:nth-child(2){background:#ffd166}.term .tb i:nth-child(3){background:#5af0a6}
-.term pre{margin:0;padding:20px 22px;font:13.5px/1.9 var(--mono);color:var(--mut);white-space:pre-wrap;word-break:break-all}.term pre b{color:var(--gold);font-weight:600}.term pre u{text-decoration:none;color:var(--acc2)}.term pre s{text-decoration:none;color:var(--ok)}
-.term .cur{display:inline-block;width:8px;height:15px;background:var(--gold);vertical-align:-2px;animation:bl 1s steps(1) infinite}@keyframes bl{50%{opacity:0}}
-.claim{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:30px;margin:10px 0 0;display:none;box-shadow:0 30px 70px -40px rgba(0,0,0,.6)}
-.claim.show{display:block;animation:rise .25s ease-out}@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
-.claim h2{margin:0 0 4px;font-size:24px;letter-spacing:-.02em}.claim p.s{margin:0 0 20px;color:var(--mut);font-size:15px}
-.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px;margin-bottom:6px;flex-wrap:wrap}
-.seg button{all:unset;cursor:pointer;padding:9px 16px;border-radius:10px;font-size:14px;color:var(--mut)}.seg button[aria-pressed=true]{background:var(--gold);color:var(--bg);font-weight:700}[data-theme=light] .seg button[aria-pressed=true]{color:#fff}
-.pv{font:14px var(--mono);background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:12px 14px;margin:0 0 16px;overflow-x:auto;white-space:nowrap}.pv b{color:var(--gold)}.pv i{font-style:normal;color:var(--mut)}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:680px){.grid{grid-template-columns:1fr}}
-label{display:block;font-size:14px;color:var(--mut);margin:0 0 6px}
-.f input,.f select{width:100%;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:15px var(--mono)}.f input::placeholder{color:var(--mut);opacity:.6}
-.go{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;margin-top:22px;padding:16px;border-radius:14px;background:var(--gold);color:var(--bg);font-weight:700;font-size:17px}[data-theme=light] .go{color:#fff}
-.go:hover{filter:brightness(1.08)}.go:disabled{opacity:.5;cursor:default}.go:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-#msg{margin-top:16px;font-size:15px}.done{background:var(--bg);border:1px solid var(--ok);border-radius:16px;padding:18px;margin-top:4px}.done h3{margin:0 0 6px;font-size:20px;color:var(--ok);word-break:break-all}
-.tok{display:flex;gap:10px;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:12px 0}.tok code{flex:1;font:14px var(--mono);word-break:break-all}.tok button{all:unset;cursor:pointer;color:var(--gold);font-size:14px;font-weight:700}
-section{padding:72px 0}section>h2,.sh{font-size:clamp(28px,4vw,44px);letter-spacing:-.03em;margin:0 0 10px;line-height:1.05}.sub{color:var(--mut);margin:0 0 34px;max-width:56ch}
-.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}.bento>div{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:24px;grid-column:span 2}.bento .w2{grid-column:span 3}@media(max-width:820px){.bento>div,.bento .w2{grid-column:span 6}}
-.bento b{display:block;font-size:19px;margin-bottom:6px}.bento span{color:var(--mut);font-size:15px}.bento .n{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--gold);color:var(--bg);font-weight:700;margin-bottom:14px}
-[data-theme=light] .bento .n{color:#fff}.bento .big{font:700 40px var(--sans);letter-spacing:-.03em;color:var(--gold);display:block;margin-bottom:4px}
-.rec{width:100%;border-collapse:collapse;font-size:15px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}.rec th,.rec td{text-align:left;padding:14px 16px;border-bottom:1px solid var(--line)}.rec tr:last-child td{border-bottom:0}
-.rec th{color:var(--mut);font-weight:500}.rec code{font:14px var(--mono);color:var(--gold);word-break:break-all}
-details{border-bottom:1px solid var(--line);padding:18px 0}summary{cursor:pointer;font-weight:600;font-size:18px}details p{color:var(--mut);margin:10px 0 0;max-width:64ch}
-.mng{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end}@media(max-width:760px){.mng{grid-template-columns:1fr}}
-.mng .go{margin:0;padding:14px 22px;background:transparent;border:1px solid var(--gold);color:var(--gold)}
-.mine{display:grid;gap:10px}.mn{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-.mn code{font:14px var(--mono);word-break:break-all}.mn small{color:var(--mut);display:block;font-size:12px}.mn button{all:unset;cursor:pointer;color:var(--gold);font-weight:700;font-size:14px;margin-left:12px}.mn button.x{color:var(--bad)}
-.skel{display:inline-block;width:120px;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line),var(--panel),var(--line));background-size:200% 100%;animation:sh 1.2s linear infinite}@keyframes sh{to{background-position:-200% 0}}
-#toasts{position:fixed;right:18px;bottom:18px;display:grid;gap:8px;z-index:50}.toast{background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:rise .2s ease-out}
-footer{border-top:1px solid var(--line);padding:34px 0 56px;color:var(--mut);font-size:14px}footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
-
-.rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}.rv.in{opacity:1;transform:none}
-@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}}
-.bento>div{position:relative;overflow:hidden;transition:border-color .2s,transform .2s}.bento>div::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--gold) 16%,transparent),transparent 70%)}
-.bento>div:hover{border-color:color-mix(in srgb,var(--gold) 55%,var(--line));transform:translateY(-2px)}.bento>div:hover::after{opacity:1}
-.bar{background:linear-gradient(var(--panel),var(--panel)) padding-box,linear-gradient(110deg,var(--gold),var(--acc2),var(--gold)) border-box;background-size:100% 100%,250% 100%;border:1.5px solid transparent;animation:flow 6s linear infinite}
-@keyframes flow{to{background-position:0 0,250% 0}}
-.kbd{font:12px var(--mono);border:1px solid var(--line);border-radius:7px;padding:2px 7px;color:var(--mut)}
-#pal{position:fixed;inset:0;z-index:60;display:none;align-items:flex-start;justify-content:center;padding-top:14vh;background:rgba(5,5,12,.6);backdrop-filter:blur(5px)}#pal.show{display:flex}
-#pal .box{width:min(560px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 40px 90px -30px rgba(0,0,0,.8);overflow:hidden;animation:rise .15s ease-out}
-#pal input{width:100%;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:17px var(--sans);padding:18px 20px;outline:none}
-#pal ul{list-style:none;margin:0;padding:8px;max-height:50vh;overflow:auto}#pal li{display:flex;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:10px;cursor:pointer;color:var(--ink)}#pal li small{color:var(--mut);font:12px var(--mono)}#pal li.sel{background:color-mix(in srgb,var(--gold) 16%,transparent)}
-#cf{position:fixed;inset:0;pointer-events:none;z-index:70}
-.term pre .ln{display:block;opacity:0;transition:opacity .3s}.term pre .ln.on{opacity:1}
-dialog::backdrop{background:rgba(5,5,12,.7);backdrop-filter:blur(4px)}
-.beta{font:700 10px var(--mono);letter-spacing:.08em;font-style:normal;padding:2px 7px;margin-left:8px;border-radius:99px;border:1px solid currentColor;opacity:.8;align-self:center}
-</style></head><body>
-<nav><div class="wrap"><div class="brand"><img src="/static/logo.svg" alt=""><span>ntando<i>.</i></span><em class="beta" title="Beta version">BETA</em></div>
-<div class="r"><a class="l" href="#about">About</a><a class="l" href="#how">How it works</a><a class="l" href="#faq">FAQ</a><a class="l" href="#manage">Manage</a><a class="l" href="#" id="kb" title="Command palette"><span class="kbd">Ctrl K</span></a><a class="l" href="#" id="authbtn">Log in</a><button class="tgl" id="theme" aria-label="Toggle light and dark theme" title="Toggle theme">&#9680;</button></div></div></nav>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/ntando.css">
+<script>try{var _th=localStorage.getItem("theme");if(_th)document.documentElement.dataset.theme=_th}catch(e){}</script>
+</head><body>
+<a class="skip" href="#claimbar">Skip to the name search</a>
+<nav><div class="wrap"><a class="brand" href="/"><img src="/static/logo.svg" alt=""><span>ntando<i>.</i></span><em class="beta" title="Beta version">beta</em></a>
+<div class="r"><a class="l" href="#domains">Domains</a><a class="l" href="#how">How it works</a><a class="l" href="#manage">Manage</a><a class="l" href="#faq">FAQ</a><a class="l" href="/status">Status</a><a class="l" href="#" id="kb" title="Command palette"><span class="kbd">Ctrl K</span></a><a class="l" href="#" id="authbtn">Log in</a><button class="tgl" id="theme" aria-label="Toggle light and dark theme" title="Toggle theme">&#9680;</button></div></div></nav>
 
 <main class="wrap">
 <header class="hero"><div>
-<div class="pill"><b></b><span>Free subdomains, live in minutes</span></div>
-<h1>Your project deserves a <em>real address.</em></h1>
-<p class="lead">Claim a free <code id="lead-base">name.ntando</code> with a pick of endings, point it at Render, Vercel, Netlify or your own server. No card. No catch.</p>
-<div class="bar"><input id="name" placeholder="yourname" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="30" aria-label="Subdomain name"><select id="sfx" aria-label="Choose an ending"><option value="">.ntando</option></select></div>
-<div class="hint" id="domrow" style="display:none;margin:14px 8px 0"><label for="dom" style="display:inline;margin-right:8px">Domain</label><select id="dom" aria-label="Choose a domain" style="padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:14px var(--mono)"></select></div>
+<div class="pill"><b></b><span>Public beta &middot; <span id="verline">free subdomains</span></span></div>
+<h1>Free addresses for the things you build.</h1>
+<p class="lead">Claim a free <code id="lead-base">name.ntando</code>, choose from dozens of endings, and point it at Render, Vercel, Netlify or your own server. No card, no catch.</p>
+<div class="bar" id="claimbar"><input id="name" placeholder="yourname" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="30" aria-label="Subdomain name"><select id="sfx" aria-label="Choose an ending"><option value="">.ntando</option></select></div>
+<div class="hint" id="domrow"><label for="dom">Domain</label><select id="dom" aria-label="Choose a domain"></select></div>
 <div class="avail" id="avail" role="status" aria-live="polite"></div>
-<div class="presets" id="sugg" style="margin-top:6px"></div>
-<div class="presets"><button type="button" id="rnd">&#10024; Surprise me with a free name</button></div>
-<p class="hint" id="stats" style="margin-top:12px"></p>
+<div class="presets" id="sugg"></div>
+<div class="presets"><button type="button" id="rnd">Surprise me with a free name</button></div>
+<p class="hint" id="stats"></p>
 </div>
-<div class="term" aria-hidden="true"><div class="tb"><i></i><i></i><i></i></div><pre><b>$</b> ntando claim <u>myapp</u> --domain ntando.bot.cd
+<div class="term" aria-hidden="true"><div class="tb"><i></i><i></i><i></i></div><pre><b>$</b> ntando claim <u>myapp</u> --domain ntando.bbroot.com
 <s>ok</s> name is free
 <b>$</b> ntando dns add CNAME
-<s>ok</s> myapp.ntando.bot.cd <u>-></u> my-site.onrender.com
+<s>ok</s> myapp.ntando.bbroot.com <u>-></u> my-site.onrender.com
 <b>$</b> ntando status myapp
 <s>live</s> resolving in under 5 minutes<span class="cur"></span></pre></div>
 </header>
 
 <form class="claim" id="claim" autocomplete="off">
-<h2>Set up <span id="host" style="font-family:var(--mono);color:var(--gold);word-break:break-all"></span></h2>
+<h2>Set up your address <span id="host"></span></h2>
 <p class="s">Where should this address send visitors?</p>
 <div class="seg" role="group" aria-label="Record type">
 <button type="button" id="t-CNAME" aria-pressed="true">CNAME: a hostname</button>
@@ -127,27 +50,20 @@ dialog::backdrop{background:rgba(5,5,12,.7);backdrop-filter:blur(4px)}
 <div id="msg" role="status" aria-live="polite"></div>
 </form>
 
-<section id="about"><h2 class="sh">About Ntando Subdomains</h2>
-<p class="sub">A free, no-fuss home for your projects, from the Ntando Mods family.</p>
-<div class="bento">
-<div class="w2"><b>Why we built it</b><span>Good ideas shouldn't wait on a paid domain. Ntando Subdomains gives builders, students and small communities a clean, memorable address for their bots, sites, apps and mods, without cards, contracts or paperwork.</span></div>
-<div class="w2"><b>What you get</b><span>A free subdomain on <code>ntando.opik.net</code>, <code>ntando.bot.cd</code> or <code>ntando.bbroot.com</code>, with dozens of endings such as .dev, .shop, .studio and .games. DNS records are created for you, and you can change where a name points at any time.</span></div>
-<div><b>Free, fairly</b><span>Each email can hold up to 3 names, so more people get a chance to claim one.</span></div>
-<div><b>Safe by design</b><span>Reserved names, abuse reporting and quick removal of phishing, malware, spam and impersonation keep the domains clean.</span></div>
-<div><b>You stay in control</b><span>Manage names with an account or a private token. Update the target or release a name whenever you like.</span></div>
-</div>
-<p class="hint" style="margin-top:20px">Questions or an abuse report? Use the report link in the footer, and see the <a href="#faq">FAQ</a> for the rules.</p></section>
+<section id="domains"><h2 class="sh">Pick your domain.</h2>
+<p class="sub">Every domain has the same endings and the same rules. Choose the one that suits your project.</p>
+<div class="plates" id="plates"><div class="plate"><span class="d"><span class="skel"></span></span></div></div></section>
 
-<section id="how"><h2 class="sh">Three steps. That's it.</h2><p class="sub">From idea to a working address faster than your coffee cools.</p>
-<div class="bento">
-<div><div class="n">1</div><b>Pick a name</b><span>3 to 30 letters, numbers or hyphens. The bar above tells you instantly if it's free.</span></div>
-<div><div class="n">2</div><b>Point it at your site</b><span>Paste the address from your host. We create the DNS record for you.</span></div>
-<div><div class="n">3</div><b>Add it to your host</b><span>Add the full name as a custom domain so your host can issue HTTPS.</span></div>
-<div class="w2"><span class="big">3 domains</span><b>Pick where you live</b><span>Choose between ntando.opik.net, ntando.bot.cd and ntando.bbroot.com, each with dozens of endings like .dev, .shop or .studio.</span></div>
-<div class="w2"><span class="big">A, AAAA, CNAME</span><b>Every record you need</b><span>IPv4, IPv6 or a hostname. Change the target any time, no new claim needed.</span></div>
-</div></section>
+<section id="how"><h2 class="sh">Three steps to a live address.</h2>
+<p class="sub">Most names resolve within five minutes of claiming.</p>
+<ol class="steps">
+<li><b>Pick a name</b><span>3 to 30 letters, numbers or hyphens. The plate above tells you instantly if it is free.</span></li>
+<li><b>Point it at your site</b><span>Paste the address your host gave you. We create the DNS record for you.</span></li>
+<li><b>Add it to your host</b><span>Add the full address as a custom domain so your host can issue the HTTPS certificate.</span></li>
+</ol></section>
 
-<section><h2 class="sh">Which record should I pick?</h2><p class="sub" style="margin-bottom:22px">Most hosts want a CNAME. Your own server wants an A or AAAA record.</p>
+<section id="records"><h2 class="sh">Which record should I pick?</h2>
+<p class="sub">Most hosts want a CNAME. Your own server wants an A or AAAA record.</p>
 <table class="rec"><tr><th>Host</th><th>Type</th><th>Points to</th></tr>
 <tr><td>Render</td><td>CNAME</td><td><code>your-service.onrender.com</code></td></tr>
 <tr><td>Vercel</td><td>CNAME</td><td><code>cname.vercel-dns.com</code></td></tr>
@@ -155,17 +71,17 @@ dialog::backdrop{background:rgba(5,5,12,.7);backdrop-filter:blur(4px)}
 <tr><td>GitHub Pages</td><td>CNAME</td><td><code>username.github.io</code></td></tr>
 <tr><td>Your own server</td><td>A / AAAA</td><td>Its public IPv4 or IPv6 address</td></tr></table></section>
 
-<section id="guides"><h2 class="sh">Setup guides</h2><p class="sub" style="margin-bottom:22px">After you claim, add the full address in your host. Pick yours.</p>
+<section id="guides"><h2 class="sh">Setup guides</h2><p class="sub">After you claim, add the full address in your host. Pick yours.</p>
 <details open><summary>Render</summary><p>Choose <b>CNAME</b> and point to <code>your-service.onrender.com</code>. In Render, open your service, then Settings, then Custom Domains, and add your full Ntando address. HTTPS is issued automatically.</p></details>
 <details><summary>Vercel</summary><p>Choose <b>CNAME</b> and point to <code>cname.vercel-dns.com</code>. In Vercel, open your project, then Settings, then Domains, and add your full address.</p></details>
 <details><summary>Netlify</summary><p>Choose <b>CNAME</b> and point to <code>your-site.netlify.app</code>. In Netlify, open Domain management and add your full address as a custom domain.</p></details>
 <details><summary>GitHub Pages</summary><p>Choose <b>CNAME</b> and point to <code>username.github.io</code>. In your repository, open Settings, then Pages, and enter your full address under Custom domain.</p></details>
 <details><summary>My own server</summary><p>Choose <b>A</b> with your server's public IPv4 address, or <b>AAAA</b> for IPv6. Configure your web server (Nginx, Caddy) to answer for your full address, then use a free certificate from Let's Encrypt.</p></details></section>
 
-<section id="mine" style="display:none;padding-top:0"><h2 class="sh">My names</h2><p class="hint">Your names live here. Log in to keep them on any device.</p><div class="mine" id="minelist"></div>
-<div id="acctset" style="display:none;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="presets" style="all:unset;cursor:pointer;border:1px solid var(--line);border-radius:999px;padding:7px 16px;font-size:14px;color:var(--mut)" id="chpw">Change password</button><button style="all:unset;cursor:pointer;border:1px solid var(--bad);border-radius:999px;padding:7px 16px;font-size:14px;color:var(--bad)" id="delacc">Delete account</button></div></section>
+<section id="mine" style="display:none"><h2 class="sh">My names</h2><p class="hint">Your names live here. Log in to keep them on any device.</p><div class="mine" id="minelist"></div>
+<div id="acctset" style="display:none;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="presets" style="all:unset;cursor:pointer;border:2px solid var(--line);border-radius:999px;padding:7px 16px;font-size:14px;color:var(--mut)" id="chpw">Change password</button><button style="all:unset;cursor:pointer;border:2px solid var(--bad);border-radius:999px;padding:7px 16px;font-size:14px;color:var(--bad)" id="delacc">Delete account</button></div></section>
 
-<section id="manage"><h2 class="sh">Manage your name</h2><p class="sub" style="margin-bottom:22px">Check status, change the target or release a name. Logged in? No token needed.</p>
+<section id="manage"><h2 class="sh">Manage your name</h2><p class="sub">Check status, change the target or release a name. Logged in? No token needed.</p>
 <div class="mng">
 <div class="f"><label for="rn">Your address</label><input id="rn" placeholder="yourname.mods.ntando.opik.net" autocapitalize="off"></div>
 <div class="f"><label for="rt">Manage token</label><input id="rt" placeholder="paste your token" autocomplete="off"></div>
@@ -183,22 +99,36 @@ dialog::backdrop{background:rgba(5,5,12,.7);backdrop-filter:blur(4px)}
 <div style="margin-top:14px"><button class="go" id="rel" type="button" style="width:auto;display:inline-block;padding:12px 24px;background:transparent;border:1px solid var(--bad);color:var(--bad)">Release this name</button></div>
 <div id="rmsg" role="status" aria-live="polite" style="margin-top:14px"></div></section>
 
-<section id="faq" style="padding-top:0"><h2 class="sh" style="margin-bottom:18px">Questions</h2>
+<section id="about"><h2 class="sh">Why Ntando Subdomains exists.</h2><p class="sub">Good ideas should not wait on a paid domain. This is a free, plain home for bots, sites, apps and mods from the Ntando Mods family.</p>
+<div class="cols"><div><b>Free, fairly</b><span>Each email can hold up to 3 names, so more people get a chance to claim one.</span></div><div><b>Safe by design</b><span>Reserved names, abuse reporting and quick removal of phishing, malware, spam and impersonation keep every domain clean.</span></div><div><b>You stay in control</b><span>Manage names with an account or a private token. Change the target or release a name whenever you like.</span></div></div></section>
+
+<section id="faq"><h2 class="sh">Questions</h2>
 <details><summary>Is it really free?</summary><p>Yes. Each email can hold up to 3 names, across any of the endings and domains.</p></details>
 <details><summary>What are the different endings?</summary><p>Pick the one that fits your project, like .mods, .studio, .shop, .games or .portfolio. They all work the same way. Your full address is shown before and after you claim it.</p></details>
 <details><summary>Why does my site show a certificate error?</summary><p>Your host must know about the name too. Add the full address as a custom domain in your host's settings. The certificate is issued within a few minutes.</p></details>
 <details><summary>How do I give a name back?</summary><p>Log in and release it from My names, or use the token shown when you claimed it in the Manage form above.</p></details>
 <details><summary>What gets a name removed?</summary><p>Phishing, malware, spam and impersonation are removed without notice.</p></details></section>
 </main>
-<footer><div class="wrap"><span>Part of the Ntando Mods family. Names that break the rules are removed without notice.</span><a href="#" id="rep">Report abuse</a></div></footer>
-<dialog id="dlg" style="background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:26px;max-width:380px;width:92%">
+<footer><div class="wrap">
+<div class="about"><b>ntando.</b>Free subdomains from the Ntando Mods family. Names that break the rules are removed without notice.<span class="ver" id="ver">beta</span></div>
+<div><b>Product</b><a href="#domains">Domains</a><a href="#how">How it works</a><a href="#guides">Setup guides</a><a href="/docs">API docs</a></div>
+<div><b>Project</b><a href="/status">System status</a><a href="/changelog">Changelog</a><a href="#" id="fb">Send beta feedback</a></div>
+<div><b>Trust</b><a href="#faq">Rules and FAQ</a><a href="#" id="rep">Report abuse</a><a href="/robots.txt">robots.txt</a></div>
+</div></footer>
+<dialog id="dlg">
 <form id="authf" method="dialog" autocomplete="on"><h2 id="dt" style="margin:0 0 6px">Log in</h2><p class="hint" id="dh" style="margin-top:0">Welcome back.</p>
 <div class="f"><label for="ae">Email</label><input id="ae" type="email" autocomplete="email" required></div>
 <div class="f" style="margin-top:12px"><label for="ap">Password</label><input id="ap" type="password" autocomplete="current-password" minlength="8" required></div>
 <div id="am" class="bad" style="min-height:22px;margin-top:10px;font-size:14px"></div>
 <button class="go" id="asub" type="submit" style="margin-top:6px">Log in</button>
 <p class="hint" style="text-align:center;margin:14px 0 0"><a href="#" id="aswap">New here? Create an account</a> &nbsp;&middot;&nbsp; <a href="#" id="aclose">Close</a></p></form></dialog>
-<div id="pal" role="dialog" aria-label="Command palette"><div class="box"><input id="pq" placeholder="Type a command... (claim, guides, login, theme)" autocomplete="off"><ul id="pl"></ul></div></div>
+<dialog id="fbd"><form id="fbf" method="dialog"><h2 style="margin:0 0 6px">Beta feedback</h2><p class="hint" style="margin-top:0">Found a bug or want something added? Tell us.</p>
+<div class="f"><label for="fbm">What happened, or what would help?</label><textarea id="fbm" maxlength="1000" required></textarea></div>
+<div class="f" style="margin-top:12px"><label for="fbc">Email or handle (optional)</label><input id="fbc" maxlength="120" autocomplete="email"></div>
+<div id="fbr" style="min-height:22px;margin-top:10px;font-size:14px"></div>
+<button class="go" type="submit" style="margin-top:6px">Send feedback</button>
+<p class="hint" style="text-align:center;margin:14px 0 0"><a href="#" id="fbx">Close</a></p></form></dialog>
+<div id="pal" role="dialog" aria-label="Command palette"><div class="box"><input id="pq" placeholder="Type a command... (claim, guides, status, login, theme)" autocomplete="off"><ul id="pl"></ul></div></div>
 <canvas id="cf"></canvas>
 <div id="toasts" aria-live="polite"></div>
 <script>
@@ -346,11 +276,6 @@ refreshMe();
 
 /* ---- advanced UI v2 ---- */
 (function(){
- // scroll reveal
- const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.12});
- document.querySelectorAll(".bento>div,.rec,details,section>h2,.sub").forEach((el,i)=>{el.classList.add("rv");el.style.transitionDelay=(i%4)*70+"ms";io.observe(el)});
- // card spotlight
- document.querySelectorAll(".bento>div").forEach(c=>c.addEventListener("pointermove",e=>{const r=c.getBoundingClientRect();c.style.setProperty("--mx",e.clientX-r.left+"px");c.style.setProperty("--my",e.clientY-r.top+"px")}));
  // terminal line-by-line
  const pre=document.querySelector(".term pre");if(pre){const cur='<span class="cur"></span>';const lines=pre.innerHTML.replace(cur,"").split("\n");
   pre.innerHTML=lines.map(l=>`<span class="ln">${l}</span>`).join("")+cur;const ls=[...pre.querySelectorAll(".ln")];
@@ -362,7 +287,7 @@ refreshMe();
   ["Surprise me with a name","random free names",()=>{window.scrollTo({top:0,behavior:"smooth"});$("rnd").click()}],
   ["About","what this is",go("about")],["How it works","3 steps",go("how")],["Setup guides","Render, Vercel, Netlify...",go("guides")],
   ["Manage a name","check, update, release",go("manage")],["FAQ","questions",go("faq")],
-  ["Log in / out","account",()=>$("authbtn").click()],["Toggle theme","light or dark",()=>$("theme").click()],["Report abuse","tell us about a bad name",()=>$("rep").click()]];
+  ["Pick a domain","the three domains",go("domains")],["System status","is everything up?",()=>{location.href="/status"}],["Changelog","what is new in the beta",()=>{location.href="/changelog"}],["Send beta feedback","report a bug or idea",()=>$("fb").click()],["Log in / out","account",()=>$("authbtn").click()],["Toggle theme","light or dark",()=>$("theme").click()],["Report abuse","tell us about a bad name",()=>$("rep").click()]];
  function paint(){const q=pq.value.toLowerCase();items=cmds.filter(c=>(c[0]+" "+c[1]).toLowerCase().includes(q));sel=Math.min(sel,Math.max(0,items.length-1));
   pl.innerHTML=items.map((c,i)=>`<li class="${i===sel?"sel":""}" data-i="${i}"><span>${esc(c[0])}</span><small>${esc(c[1])}</small></li>`).join("")||'<li><small>No matches</small></li>'}
  const open=()=>{pal.classList.add("show");pq.value="";sel=0;paint();setTimeout(()=>pq.focus(),20)},close=()=>pal.classList.remove("show");
@@ -377,10 +302,29 @@ refreshMe();
   if(e.key==="Escape")close();else if(e.key==="ArrowDown"){e.preventDefault();sel=(sel+1)%Math.max(1,items.length);paint()}
   else if(e.key==="ArrowUp"){e.preventDefault();sel=(sel-1+items.length)%Math.max(1,items.length);paint()}else if(e.key==="Enter"){e.preventDefault();run(sel)}});
  // confetti on a successful claim
- function confetti(){const cv=$("cf"),x=cv.getContext("2d");cv.width=innerWidth;cv.height=innerHeight;const cols=["#c6ff3d","#8b7bff","#5af0a6","#ffd166","#ff6b7a"];
+ function confetti(){const cv=$("cf"),x=cv.getContext("2d");cv.width=innerWidth;cv.height=innerHeight;const cols=["#f5b800","#0b5a37","#35d399","#ff7a6b","#eef4ec"];
   const ps=Array.from({length:110},()=>({x:innerWidth/2,y:innerHeight*.45,vx:(Math.random()-.5)*14,vy:-Math.random()*13-3,s:Math.random()*7+4,c:cols[Math.random()*5|0],r:Math.random()*6,vr:(Math.random()-.5)*.4}));
   let f=0;(function t(){x.clearRect(0,0,cv.width,cv.height);ps.forEach(p=>{p.vy+=.35;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/2,p.s,p.s*.6);x.restore()});
    if(++f<110)requestAnimationFrame(t);else x.clearRect(0,0,cv.width,cv.height)})()}
  if(!matchMedia("(prefers-reduced-motion: reduce)").matches)new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1&&(n.classList.contains("done")||n.querySelector&&n.querySelector(".done")))confetti()}).observe($("msg"),{childList:true,subtree:true});
+})();
+
+/* ---- beta additions ---- */
+(function(){
+ fetch("/api/config").then(r=>r.json()).then(c=>{
+  $("verline").textContent="v"+(c.version||"beta");$("ver").textContent="Version "+(c.version||"beta")+" ("+(c.channel||"beta")+")";
+  $("plates").innerHTML=(c.domains||[]).map(d=>`<div class="plate"><span class="d">${esc(d.name)}</span><span class="t${d.auto_dns?" on":""}">${d.auto_dns?"DNS is automatic":"DNS added by admin"}</span>
+   <p>${d.auto_dns?"Records go live within minutes of claiming.":"Records are created for you, which can take a little longer."}</p><button type="button" data-d="${esc(d.name)}">Claim on ${esc(d.name)}</button></div>`).join("")}).catch(()=>{$("plates").innerHTML=""});
+ $("plates").addEventListener("click",e=>{const d=e.target.dataset.d;if(!d)return;const s=$("dom");if([...s.options].some(o=>o.value===d))s.value=d;window.scrollTo({top:0,behavior:"smooth"});setTimeout(()=>{$("name").focus();$("name").dispatchEvent(new Event("input"))},350)});
+ // beta feedback
+ const fbd=$("fbd");$("fb").onclick=e=>{e.preventDefault();$("fbr").textContent="";fbd.showModal()};$("fbx").onclick=e=>{e.preventDefault();fbd.close()};
+ $("fbf").addEventListener("submit",async e=>{e.preventDefault();const r=$("fbr");r.className="";r.textContent="Sending...";
+  try{const x=await fetch("/api/feedback",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:$("fbm").value,contact:$("fbc").value})});
+   const j=await x.json().catch(()=>({}));
+   if(x.ok){r.className="ok";r.textContent="Thanks, we got it.";$("fbm").value="";setTimeout(()=>fbd.close(),1200)}
+   else{r.className="bad";r.textContent=typeof j.detail==="string"?j.detail:"Check your message and try again."}}
+  catch(_){r.className="bad";r.textContent="Network error. Try again."}});
+ // "/" jumps to the name plate
+ addEventListener("keydown",e=>{if(e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();window.scrollTo({top:0,behavior:"smooth"});setTimeout(()=>$("name").focus(),250)}});
 })();
 </script></body></html>

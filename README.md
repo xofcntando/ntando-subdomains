@@ -1,6 +1,6 @@
 # Ntando Subdomains (beta)
 
-Current version: `0.9.0-beta` (set `APP_VERSION` / `APP_CHANNEL` to override; both are shown in `GET /api/config`). Beta changes land on the `beta` branch and deploy to the `ntando-subdomains-beta` Render service; `main` stays stable.
+Current version: `0.10.0-beta` (set `APP_VERSION` / `APP_CHANNEL` to override; both are shown in `GET /api/config`). Beta changes land on the `beta` branch and deploy to the `ntando-subdomains-beta` Render service; `main` stays stable.
 
 Free subdomain claims on `BASE_DOMAIN` (default `ntando.opik.net`), built with FastAPI and deployable as a Render web service.
 
@@ -15,6 +15,9 @@ Free subdomain claims on `BASE_DOMAIN` (default `ntando.opik.net`), built with F
 - `GET /api/me/export` (logged in) downloads all your names and TXT records as JSON
 - TXT writes are limited to 20 per hour per IP, token rotation to 10
 - `POST /api/claim/{name}/rotate-token` issues a new manage token and invalidates the old one
+- `GET /api/system` public snapshot (version, uptime, database state, per-domain DNS automation), shown on `/status`
+- `POST /api/feedback` `{message, contact}` beta feedback (5 per hour per IP); `GET /api/admin/feedback` lists it
+- `GET /status` system status page, `GET /changelog` release notes
 - `GET /health` (liveness), `GET /health/db` (readiness, 503 if the database is down), `GET /docs`
 
 ## Abuse controls

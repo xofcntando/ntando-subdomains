@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Changelog - Ntando Subdomains</title><meta name="description" content="What changed in each Ntando Subdomains beta release.">
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/ntando.css">
+<script>try{var t=localStorage.getItem("theme");if(!t&&matchMedia("(prefers-color-scheme: light)").matches)t="light";if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head><body>
+<nav><div class="wrap"><a class="brand" href="/"><img src="/static/logo.svg" alt=""><span>ntando<i>.</i></span><em class="beta">beta</em></a>
+<div class="r"><a class="l" href="/">Claim a name</a><a class="l" href="/status">Status</a><a class="l" href="/changelog">Changelog</a><button class="tgl" id="theme" aria-label="Toggle light and dark theme">&#9680;</button></div></div></nav>
+<main class="wrap page">
+<h1>Changelog</h1>
+<p class="lead">What changed in each beta release. Found something broken? Use <b>Send beta feedback</b> on the <a href="/">home page</a>.</p>
+<article class="rel"><h2>0.10.0-beta</h2><time>December 2026</time><ul>
+<li><b>New design.</b> Names are now shown on address plates, with a new type system, light and dark themes, and larger tap targets.</li>
+<li><b>Domain picker.</b> A new section lists every domain and whether its DNS is automatic.</li>
+<li><b>System status page</b> at <code>/status</code>, backed by <code>GET /api/system</code>.</li>
+<li><b>Beta feedback.</b> Send bugs and ideas from the footer or the command palette (<code>POST /api/feedback</code>, 5 per hour per IP).</li>
+<li><b>Shortcuts.</b> Press <code>/</code> to jump to the name plate, <code>Ctrl K</code> for the command palette.</li>
+<li><b>Accessibility.</b> Skip link, visible focus on every control and reduced-motion support.</li></ul></article>
+<article class="rel"><h2>0.9.0-beta</h2><time>December 2026</time><ul>
+<li><b>New domain:</b> <code>ntando.bbroot.com</code> joins <code>ntando.opik.net</code> and <code>ntando.bot.cd</code>.</li>
+<li>Beta badge, version in <code>/api/config</code>, and a separate beta Render service.</li></ul></article>
+<article class="rel"><h2>0.8 and earlier</h2><ul>
+<li>Accounts, TXT records, token rotation, live TXT checks, account export, abuse reports and the admin console.</li></ul></article>
+</main>
+<footer><div class="wrap"><div class="about"><b>ntando.</b>Free subdomains from the Ntando Mods family.<span class="ver" id="ver">beta</span></div><div><b>Product</b><a href="/">Claim a name</a><a href="/docs">API docs</a></div><div><b>Project</b><a href="/status">System status</a><a href="/changelog">Changelog</a></div><div><b>Trust</b><a href="/#faq">Rules and FAQ</a></div></div></footer>
+<script>
+const $=id=>document.getElementById(id);const esc=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+$("theme").onclick=()=>{const n=document.documentElement.dataset.theme==="light"?"dark":"light";document.documentElement.dataset.theme=n;try{localStorage.setItem("theme",n)}catch(e){}};
+
+</script></body></html>

@@ -30,11 +30,12 @@ td.h{font-family:var(--mono);word-break:break-all}td.t{font-family:var(--mono);c
 <div class="w" id="app">
 <header><h1><img src="/static/logo.svg" alt="">Ntando admin</h1><div style="display:flex;gap:8px"><button class="g" id="th" title="Toggle theme">&#9680;</button><button class="g" id="rf">Refresh</button><button class="g" id="csv">Export CSV</button><button class="g" id="out">Log out</button></div></header>
 <div class="cards" id="cards"></div>
-<div class="tabs"><button id="tc" aria-pressed="true">Claims</button><button id="tr" aria-pressed="false">Abuse reports <span id="rc"></span></button></div>
+<div class="tabs"><button id="tc" aria-pressed="true">Claims</button><button id="tr" aria-pressed="false">Abuse reports <span id="rc"></span></button><button id="tf" aria-pressed="false">Beta feedback <span id="fc"></span></button></div>
 <div id="pc"><div class="tools"><input id="q" placeholder="Search hostname, target, email, IP...  (press /)"><select id="fd"><option value="">All domains</option></select><select id="ft"><option value="">All types</option><option>CNAME</option><option>A</option><option>AAAA</option></select></div>
 <div class="tw"><table><thead><tr><th data-s="hostname">Hostname</th><th data-s="type">Type</th><th data-s="target">Target</th><th data-s="email">Email</th><th data-s="ip">IP</th><th data-s="created">Created</th><th></th></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="em" style="display:none">No claims match.</div></div>
 <div class="pg"><span id="pi"></span><span><button class="g" id="pp">Prev</button> <button class="g" id="pn">Next</button></span></div></div>
 <div id="pr" style="display:none"><div class="tw"><table><thead><tr><th>Name</th><th>Reason</th><th>Contact</th><th>When</th></tr></thead><tbody id="reps"></tbody></table></div></div>
+<div id="pf" style="display:none"><div class="tw"><table><thead><tr><th>Message</th><th>Contact</th><th>Version</th><th>When</th></tr></thead><tbody id="fbs"></tbody></table></div></div>
 </div><div id="toasts" aria-live="polite"></div>
 <script>
 const $=i=>document.getElementById(i);const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -51,7 +52,7 @@ function draw(){const f=filtered(),pages=Math.max(1,Math.ceil(f.length/PER));pag
  $("rows").innerHTML=v.map(r=>`<tr><td class="h">${esc(r.hostname)} <button class="s" data-c="${esc(r.hostname)}">Copy</button></td><td><span class="tag">${esc(r.type)}</span></td><td class="t">${esc(r.target)}</td><td>${esc(r.email)}</td><td>${esc(r.ip)}</td><td title="${full(r.created)}">${ago(r.created)}</td><td><button class="d" data-n="${esc(r.name)}">Delete</button></td></tr>`).join("");
  $("em").style.display=f.length?"none":"block";$("pi").textContent=f.length+" of "+all.length+" claims, page "+(page+1)+"/"+pages;$("pp").disabled=page===0;$("pn").disabled=page>=pages-1}
 function bars(o){const m=Math.max(1,...Object.values(o));return '<div class="bars">'+Object.entries(o).map(([k,v])=>`<div class="bar"><i style="width:${Math.round(v/m*90)}%"></i>${esc(k)} ${v}</div>`).join("")+"</div>"}
-async function load(){const R=await Promise.all(["claims","stats","reports"].map(x=>fetch("/api/admin/"+x)));
+async function load(){const R=await Promise.all(["claims","stats","reports","feedback"].map(x=>fetch("/api/admin/"+x)));
  if(R[0].status===401){$("app").style.display="none";$("login").style.display="grid";return false}
  all=await R[0].json();const st=await R[1].json(),rp=await R[2].json();$("login").style.display="none";$("app").style.display="block";
  $("cards").innerHTML=[["Total claims",st.total,"var(--gold)"],["Last 24h",st.last_24h,"var(--ok)"],["Last 7 days",st.last_7d,"#6aa7ff"],["Unique emails",st.unique_emails,"#c792ea"]].map(c=>`<div class="c" style="--a:${c[2]}"><b>${esc(c[1])}</b><span>${c[0]}</span></div>`).join("")
@@ -59,6 +60,7 @@ async function load(){const R=await Promise.all(["claims","stats","reports"].map
  const cur=$("fd").value;$("fd").innerHTML='<option value="">All domains</option>'+Object.keys(st.by_domain).map(d=>`<option>${esc(d)}</option>`).join("");$("fd").value=cur;
  $("rc").textContent=rp.length?"("+rp.length+")":"";
  $("reps").innerHTML=rp.map(x=>`<tr><td class="h">${esc(x.name)}</td><td>${esc(x.reason)}</td><td>${esc(x.contact)}</td><td title="${full(x.created)}">${ago(x.created)}</td></tr>`).join("")||'<tr><td colspan="4" class="empty">No reports. Nice.</td></tr>';
+ if(R[3].ok){const fb=await R[3].json();$("fc").textContent=fb.length?"("+fb.length+")":"";$("fbs").innerHTML=fb.map(x=>`<tr><td>${esc(x.message)}</td><td>${esc(x.contact)}</td><td>${esc(x.version)}</td><td title="${full(x.created)}">${ago(x.created)}</td></tr>`).join("")||'<tr><td colspan="4" class="empty">No feedback yet.</td></tr>'}
  draw();return true}
 $("login").onsubmit=async e=>{e.preventDefault();$("err").textContent="";const r=await fetch("/api/admin/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:$("u").value.trim(),password:$("k").value})});
  if(!r.ok){const j=await r.json().catch(()=>({}));$("err").textContent=typeof j.detail==="string"?j.detail:"Login failed.";return}$("k").value="";await load()};
@@ -71,8 +73,8 @@ $("rows").addEventListener("click",async e=>{const n=e.target.dataset.n,c=e.targ
  if(c){navigator.clipboard.writeText(c).then(()=>toast("Copied "+c));return}
  if(!n||!confirm("Delete "+n+"? This removes its DNS record."))return;const r=await fetch("/api/admin/claims/"+encodeURIComponent(n),{method:"DELETE"});toast(r.ok?"Deleted "+n:"Delete failed");load()});
 $("csv").onclick=async()=>{const r=await fetch("/api/admin/export.csv");if(!r.ok)return;const a=document.createElement("a");a.href=URL.createObjectURL(await r.blob());a.download="claims.csv";a.click()};
-const tab=t=>{$("pc").style.display=t?"none":"block";$("pr").style.display=t?"block":"none";$("tc").setAttribute("aria-pressed",!t);$("tr").setAttribute("aria-pressed",!!t)};
-$("tc").onclick=()=>tab(0);$("tr").onclick=()=>tab(1);
+const tab=t=>{$("pc").style.display=t===0?"block":"none";$("pr").style.display=t===1?"block":"none";$("pf").style.display=t===2?"block":"none";$("tc").setAttribute("aria-pressed",t===0);$("tr").setAttribute("aria-pressed",t===1);$("tf").setAttribute("aria-pressed",t===2)};
+$("tc").onclick=()=>tab(0);$("tr").onclick=()=>tab(1);$("tf").onclick=()=>tab(2);
 document.addEventListener("keydown",e=>{if(e.key==="/"&&!/INPUT|SELECT/.test(document.activeElement.tagName)&&$("app").style.display==="block"){e.preventDefault();$("q").focus()}});
 $("app").style.display="none";load();
 </script></body></html>

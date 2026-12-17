@@ -55,7 +55,7 @@ services:
       - key: APP_CHANNEL
         value: beta
       - key: APP_VERSION
-        value: 0.9.0-beta
+        value: 0.10.0-beta
       - key: MAX_PER_EMAIL
         value: "3"
       # Optional: set these to create DNS records automatically on Cloudflare.
