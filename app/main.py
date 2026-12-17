@@ -700,8 +700,24 @@ async def dynu_delete(ref: str):
         await c.delete(f"{DYNU}/dns/{did}/record/{rid}", headers={"API-Key": DYNU_API_KEY})
 
 
-def _dnshe_headers():
-    return {"X-API-Key": DNSHE_API_KEY, "X-API-Secret": DNSHE_API_SECRET}
+def _acct_suffix(domain: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "_", domain.upper())
+
+
+def _dnshe_creds(domain: str = "", suffix: str = ""):
+    """Per-domain DNSHE credentials (DNSHE_API_KEY__<DOMAIN>, DNSHE_API_SECRET__<DOMAIN>, dots as underscores)
+    win over the shared DNSHE_API_KEY / DNSHE_API_SECRET. Returns (key, secret, suffix_or_empty)."""
+    sfx = suffix or (_acct_suffix(domain) if domain else "")
+    if sfx:
+        k, sec = os.getenv(f"DNSHE_API_KEY__{sfx}", ""), os.getenv(f"DNSHE_API_SECRET__{sfx}", "")
+        if k and sec:
+            return k, sec, sfx
+    return DNSHE_API_KEY, DNSHE_API_SECRET, ""
+
+
+def _dnshe_headers(domain: str = "", suffix: str = ""):
+    k, sec, _ = _dnshe_creds(domain, suffix)
+    return {"X-API-Key": k, "X-API-Secret": sec}
 
 
 async def dnshe_subdomain_id(c: httpx.AsyncClient, domain: str) -> int:
@@ -712,7 +728,7 @@ async def dnshe_subdomain_id(c: httpx.AsyncClient, domain: str) -> int:
         _DNSHE_IDS[domain] = int(env)
         return _DNSHE_IDS[domain]
     r = await c.get(DNSHE, params={"m": "domain_hub", "endpoint": "subdomains", "action": "list", "per_page": 500,
-                                   "fields": "id,full_domain"}, headers=_dnshe_headers())
+                                   "fields": "id,full_domain"}, headers=_dnshe_headers(domain))
     try:
         rows = r.json().get("subdomains", [])
     except ValueError:
@@ -728,7 +744,7 @@ async def dnshe_create(key: str, rtype: str, target: str, prefix: str = "") -> s
     rel = f"{prefix}.{rel_of(key)}" if prefix else rel_of(key)
     async with httpx.AsyncClient(timeout=20) as c:
         sid = await dnshe_subdomain_id(c, domain_of(key))
-        r = await c.post(DNSHE, params={"m": "domain_hub", "endpoint": "dns_records", "action": "create"}, headers=_dnshe_headers(),
+        r = await c.post(DNSHE, params={"m": "domain_hub", "endpoint": "dns_records", "action": "create"}, headers=_dnshe_headers(domain_of(key)),
                          json={"subdomain_id": sid, "type": rtype, "name": rel, "content": target, "ttl": 600})
     try:
         j = r.json()
@@ -737,13 +753,16 @@ async def dnshe_create(key: str, rtype: str, target: str, prefix: str = "") -> s
     if not j.get("success") or not j.get("id"):
         log.warning("DNSHE rejected record: %s %s", r.status_code, r.text[:200])
         raise HTTPException(502, "DNS provider rejected the record.")
-    return f"dnshe:{j['id']}"
+    sfx = _dnshe_creds(domain_of(key))[2]
+    return f"dnshe:{sfx}:{j['id']}" if sfx else f"dnshe:{j['id']}"
 
 
 async def dnshe_delete(ref: str):
+    parts = ref.split(":")  # "dnshe:<id>" (shared account) or "dnshe:<ACCOUNT>:<id>" (per-domain account)
+    sfx = parts[1] if len(parts) == 3 else ""
     async with httpx.AsyncClient(timeout=20) as c:
-        r = await c.post(DNSHE, params={"m": "domain_hub", "endpoint": "dns_records", "action": "delete"}, headers=_dnshe_headers(),
-                         json={"id": int(ref.split(":", 1)[1])})
+        r = await c.post(DNSHE, params={"m": "domain_hub", "endpoint": "dns_records", "action": "delete"}, headers=_dnshe_headers(suffix=sfx),
+                         json={"id": int(parts[-1])})
     if r.status_code >= 400:
         log.warning("DNSHE delete failed: %s %s", r.status_code, r.text[:200])
 
@@ -751,7 +770,8 @@ async def dnshe_delete(ref: str):
 def auto_dns_for(domain: str) -> bool:
     if domain == BASE_DOMAIN:
         return bool(DYNU_API_KEY or (CF_API_TOKEN and CF_ZONE_ID))
-    return bool(DNSHE_API_KEY and DNSHE_API_SECRET)
+    k, sec, _ = _dnshe_creds(domain)
+    return bool(k and sec)
 
 
 async def cf_create(name: str, rtype: str, target: str, prefix: str = "") -> str | None:
